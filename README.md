@@ -1,61 +1,64 @@
-# maturitniProjekt
+# maturitniProjekt – bateriový tester součástek
 
+Ruční tester elektronických součástek na **ESP32-S3**. Neukazuje jen „přesnou hodnotu“, ale hlavně **do které hodnoty řady E12 součástka patří a s jakou tolerancí**.
 
-Jednoduchý měřák součástek
+Příklad: rezistor naměřený jako 2356 Ω je pro praxi nesmyslné číslo. Tester ukáže **2k2 (E12), odchylka +7,1 %** a barevné pruhy. Když hodnota padne do překryvu tolerancí dvou hodnot řady, vypíše obě a upozorní, že je potřeba zkontrolovat značení.
 
-- většina měřáků měří přesnou hodnotu součástky, což je ale prakticky k ničemu, jelikož nás většinou zajímá řád, do kterého součástka spadá (Tj. řada např E12) a její toleranci od hodnoty řady. Například resistor 2356 ohmů je pro nás absolutně nesmyslná hodnota, ale pokud víme, že rezistor bude mít kapacitu v řadě E12 s tolerancí max 10% (obvyklá hodnota), zjistíme, že rezistor je mezi hodnotami 1980 a 2420, což spadá do hodnoty 2k2.
+## Co umí změřit
 
-- E12 řada má místy hodnoty které se překrývají, pokud by měřák změřil hodnotu mezi, napsal by obě hodnoty a varování o zkontrolování značení (ideálně i barevné pruhy - rgb displej potřeba)
+| Součástka | Rozsah | Očekávaná přesnost* |
+|---|---|---|
+| Rezistory | 1 Ω – 10 MΩ | ±0,1–0,2 % (100 Ω – 1 MΩ) |
+| Kondenzátory | ~1 pF – 10 mF | ±1 % (malé), ±2–5 % (elektrolyty) |
+| Cívky | 0,5 µH – 1 mH (orientačně do 10 mH) | ±2–5 % |
+| Diody, LED, Zenerovy diody | Vf do 2,4 V; Zener 1–20 V | ±1 mV / ±0,2 % |
+| Bipolární tranzistory NPN/PNP | hFE, U_BE | ±2–5 % |
+| MOSFET N/P | typ, U_GS(th) do ~20 V | ±5 mV |
+| Citlivé tyristory a triaky | spouštění a přidržení | dobrý / vadný |
+| Baterie a akumulátory | napětí 0,5–15 V, vnitřní odpor, orientační kapacita | ±0,1 % / ±(2 % + 30 mΩ) / ±20–30 % |
 
-Systém by mohl využívat:
+\*Odhad z parametrů použitých součástek po kalibraci, zatím neověřeno měřením. Podrobnosti v [docs/funkce.md](docs/funkce.md).
 
-- **ESP32** jako řídicí jednotku a UI (např. displej / web rozhraní)
-- **ADS1220 24-bit ADC** pro přesné měření napětí
-- přesnou **referenci napětí (např. LM4040 / ADR4525)**
-- přepínatelné rezistory pro různé měřicí rozsahy
-- jednoduché proudové zdroje pro testování součástek
+## Hardware v kostce
 
-Identifikace součástek probíhá kombinací:
-- napěťových charakteristik
-- proudových odezev
-- časových konstant (RC)
-- odporových a diodových modelů
+- **MCU:** ESP32-S3-WROOM-1-N8. Displej nebo webové rozhraní; Wi-Fi je při měření vypnutá.
+- **Měřicí jádro:** 24bitový A/D převodník TI ADS1220, reference TI REF5025 (2,5 V), buffer OPA2333, ratiometrické měření.
+- **Rozsahy:** multiplexer TMUX1108 a referenční rezistory 1k/10k/100k/1M (0,1 %).
+- **L/C:** oscilátor s komparátorem TLV3201 (≈ 1,07 MHz), kmitočet měří čítač ESP32.
+- **24V modul:** step-up MT3608 a zdroj proudu LM317L (≈ 5,7 mA) pro Zenerovy diody, modré LED, tyristory a U_GS(th).
+- **3 měřicí svorky** v patici ZIF-14. Každá svorka má ochranu do 400 V DC / 230 V AC (PTC, odporový dělič, vybíjení, oddělovací relé HFD3).
+- **Napájení:** Li-Pol 1S, nabíjení TP4056 přes USB-C, LDO AP2112K 3,3 V.
+- **Konektor displeje:** univerzální 8pinový (SPI TFT ST7735/ST7789 nebo I²C OLED); typ displeje se volí jen v kódu.
 
+Popis zapojení: [docs/hardware.md](docs/hardware.md).
 
+## Struktura repozitáře
 
-## 📊 Očekávaná přesnost
+| Cesta | Obsah |
+|---|---|
+| `docs/funkce.md` | funkce, rozsahy, přesnost, záměrně vynechané funkce |
+| `docs/hardware.md` | popis zapojení po blocích, mapa GPIO, patice, relé |
+| `docs/firmware.md` | pravidla pro firmware: bezpečnost, kalibrace, postupy měření |
+| `docs/vyroba.md` | výroba DPS a osazení u JLCPCB, ruční pájení, cena |
+| `docs/seznamSoucastek.md` | kusovník (BOM) s čísly LCSC |
+| `kicad/`, `scripts/`, `PROJECT_STATE.md`, `GEMINI.md` | **starší verze** návrhu v KiCadu a pomocné skripty (archiv) |
 
-| Měření | Přesnost (reálně) |
-|--------|------------------|
-| Napětí | ~0.01–0.1 % |
-| Rezistory | ~0.1–0.5 % |
-| Kondenzátory | ~0.5–2 % |
-| Indukčnosti | ~1–5 % |
-| Diody | velmi dobrá (typ + Vf) |
-| Tranzistory | dobrá (typ + parametry) |
-| Baterie | orientační (stav + odpor) |
+Aktuální schéma a DPS jsou v **EasyEDA Standard** (projekt `maturitni_projekt`, 7 listů schématu + DPS).
 
+## Stav projektu
 
+- [x] Koncept a výběr součástek
+- [x] Schéma (7 listů) včetně kontroly a oprav
+- [x] Kusovník optimalizovaný pro JLCPCB Economic PCBA
+- [x] Rozmístění součástek na DPS 100 × 100 mm (jednostranně, 2 vrstvy)
+- [ ] Vedení spojů na DPS + DRC
+- [ ] Výroba a oživení
+- [ ] Firmware (měření, E12 klasifikace, displej, web)
+- [ ] Ověření přesnosti měřením
 
-## 💰 Přibližná cena projektu
+## ⚠️ Bezpečnost
 
-| Součástka | Cena |
-|------------|------|
-| ESP32 vývojová deska | 4–8 € |
-| ADS1220 24-bit ADC modul | 10–20 € |
-| Přesná reference napětí | 2–6 € |
-| Operační zesilovače + diskrétní součástky | 5–15 € |
-| Přesné rezistory (0.1 %) | 5–10 € |
-| Přepínání rozsahů (relé / analog switch) | 5–15 € |
-| Displej (volitelný OLED/TFT - ideálně barevný) | 3–10 € |
-
-**➡ Celkem: ~25–70 € podle kvality provedení**
-
-
-
-## ⚠️ Omezení
-
-- 24-bit ADC neznamená automaticky laboratorní přesnost  
-- velmi závislé na kvalitě referenčního napětí a layoutu PCB  
-- bez AC generátoru je L/C měření omezené  
-- identifikace složitých součástek je vždy pouze odhad
+- Svorky jsou navržené tak, aby přežily nabitý kondenzátor do 400 V DC nebo omylem připojenou síť 230 V. Jde ale o **studentský projekt bez certifikace**. Síť ani vysoké napětí záměrně neměřte.
+- Velké nabité kondenzátory před měřením vybijte. Vestavěné vybíjení je pomalé (stovky kΩ).
+- Během měření má být odpojené USB (nabíječka spojuje zem testeru s ochranným vodičem).
+- Používejte Li-Pol článek **s ochrannou elektronikou** (deska nemá vlastní ochranu článku).

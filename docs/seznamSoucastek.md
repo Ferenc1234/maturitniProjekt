@@ -1,20 +1,81 @@
-|Component / Function                   |Reference|Manufacturer Part Number        |Package / Footprint|LCSC Part Number (EasyEDA)|Qty|
-|---------------------------------------|---------|--------------------------------|-------------------|--------------------------|---|
-|Microcontroller (Dual-Core)            |U1       |ESP32-S3-WROOM-1-N16R8          |SMD-40 (Module)    |C2913202                  |1  |
-|24-Bit Delta-Sigma ADC                 |U2       |ADS1220IPWR (Texas Instruments) |TSSOP-16           |C48263                    |1  |
-|Precision Voltage Reference            |U3       |REF5025AIDR (Texas Instruments) |SOIC-8             |C138128                   |1  |
-|Zero-Drift Rail-to-Rail Op-Amp         |U4       |OPA2333AIDR (Texas Instruments) |SOIC-8             |C42637                    |1  |
-|High-Speed Dual Comparator             |U5       |LM393DR (Texas Instruments)     |SOIC-8             |C67470                    |1  |
-|Low Ron​ Analog Switch                 |U6       |MAX4619ESE+ (Maxim)             |SOIC-16            |C7450980                  |1  |
-|8-Channel Analog Multiplexer           |U7       |SN74HC4051DR (Texas Instruments)|SOIC-16            |C5642                     |1  |
-|Reverse Protection Diode               |D1       |SS14 (Schottky 40V 1A)          |SMA (DO-214AC)     |C2480                     |1  |
-|Current Sense Resistor                 |R11      |330 Ω 1%                        |0805 SMD           |C17632                    |1  |
-|Standard Pull-Up/Limit Resistors       |R6–R10   |10 k$\Omega$ 1%                 |0805 SMD           |C17414                    |5  |
-|Precision Resistor 100 Ω (0.1%)        |R1       |100 Ω 0.1% 25ppm/°C             |0805 SMD           |C209670                   |1  |
-|Precision Resistor 1 k$\Omega$ (0.1%)  |R2       |1 k$\Omega$ 0.1% 25ppm/°C       |0805 SMD           |C22830                    |1  |
-|Precision Resistor 10 k$\Omega$ (0.1%) |R3       |10 k$\Omega$ 0.1% 25ppm/°C      |0805 SMD           |C25744                    |1  |
-|Precision Resistor 100 k$\Omega$ (0.1%)|R4       |100 k$\Omega$ 0.1% 25ppm/°C     |0805 SMD           |C25752                    |1  |
-|Precision Resistor 1 M$\Omega$ (0.1%)  |R5       |1 M$\Omega$ 0.1% 25ppm/°C       |0805 SMD           |C25760                    |1  |
-|Decoupling Capacitors                  |C2–C8    |100 nF (0.1 µF) 50V X7R         |0805 SMD           |C49656                    |7  |
-|Bulk Power Filtering Capacitors        |C9–C11   |10 µF 25V X5R                   |0805 SMD           |C15850                    |3  |
-|Polypropylene Reference Cap            |C1       |10 nF 1% 100V C0G/Film          |Radial 5mm / 0805  |C1502                     |1  |
+# Seznam součástek (BOM)
+
+Stav k 4. 12. 2026, vytaženo z DPS v EasyEDA (projekt `maturitni_projekt`). Celkem **158 součástek, 46 druhů**.
+
+Sloupec JLC (cena u JLCPCB Economic PCBA):
+- **Z/P** = základní nebo preferovaný díl (bez poplatku)
+- **Rozš.** = rozšířený díl (+3,07 USD za objednávku)
+- **Ručně** = pájí se ručně, JLC neosazuje
+
+## Integrované obvody a moduly
+
+| Funkce | Ozn. | Ks | Díl | LCSC | Pouzdro | JLC |
+|---|---|---|---|---|---|---|
+| Mikrokontrolér (Wi-Fi/BT) | U8 | 1 | ESP32-S3-WROOM-1-N8 | C2913198 | modul | Ručně |
+| 24bit Σ-Δ ADC | U2 | 1 | TI ADS1220IPWR | C48263 | TSSOP-16 | Rozš. |
+| Reference 2,5 V | U3 | 1 | TI REF5025AIDR | C11341 | SOIC-8 | Rozš. |
+| Zero-drift OZ (buffer + buzení báze) | U4 | 1 | TI OPA2333AIDR | C38732 | SOIC-8 | Rozš. |
+| Analogový multiplexer 8:1 | U7 | 1 | TI TMUX1108PWR | C1021800 | TSSOP-16 | Rozš. |
+| Komparátor (LC oscilátor) | U6 | 1 | TI TLV3201AIDCKT | C133590 | SC-70-5 | Rozš. |
+| Nabíječka Li-Pol | U1 | 1 | TP4056-42-ESOP8 | C16581 | ESOP-8 | Z/P |
+| LDO 3,3 V 600 mA | U10 | 1 | AP2112K-3.3TRG1 | C22365427 | SOT-23-5 | Rozš. |
+| Step-up 24 V | U5 | 1 | MT3608 | C84817 | SOT-23-6 | Rozš. |
+| Zdroj proudu ≈ 5,7 mA | U9 | 1 | LM317LIPK | C49368358 | SOT-89 | Rozš. |
+
+## Tranzistory, diody, LED
+
+| Funkce | Ozn. | Ks | Díl | LCSC | Pouzdro | JLC |
+|---|---|---|---|---|---|---|
+| Spínače cívek relé, kalibrační C | Q3, Q_CCAL, Q_ISO_DRV1–3, Q_BAT_DRV1 | 6 | 2N7002K | C22379475 | SOT-23 | Z/P |
+| Zátěž baterie | Q_LOAD1 | 1 | AO3400A | C20917 | SOT-23 | Z/P |
+| Ochranné diody cívek relé | D3, D_ISO1–3, D_BAT1 | 5 | 1N4148W | C7420318 | SOD-123 | Z/P |
+| Svorkové diody ADC | D_CLAMP_1–3 | 3 | BAT54S | C7420333 | SOT-23 | Z/P |
+| Dioda step-upu | D2 | 1 | SS16 | C18199176 | SMA | Z/P |
+| Stavová LED (červená) | LED1 | 1 | NCD0805R1 | C84256 | 0805 | Z/P |
+
+## Rezistory
+
+| Hodnota | Ozn. | Ks | Díl | LCSC | Pouzdro | JLC |
+|---|---|---|---|---|---|---|
+| 1 kΩ 0,1 % | R2, R_B3, RB_1_1…RB_3_3 | 11 | RT0805BRD071KL | C110774 | 0805 | Rozš. |
+| 10 kΩ 0,1 % | R3, R8 | 2 | RT0805BRD0710KL | C110775 | 0805 | Rozš. |
+| 100 kΩ 0,1 % | R4, R10, RD_1_1…RD_3_5 | 17 | RT0805BRD07100KL | C122537 | 0805 | Rozš. |
+| 1 MΩ 0,1 % | R5 | 1 | RT0805BRD071ML | C706228 | 0805 | Rozš. |
+| 100 kΩ 1 % | R6, R7, R15, R23–R28, RPD_1, RDIS_1_1…RDIS_3_6 | 28 | 0805W8F1003T5E | C149504 | 0805 | Z/P |
+| 39 kΩ 1 % | R21 | 1 | 0805W8F3902T5E | C25826 | 0805 | Z/P |
+| 10 kΩ 1 % | R9, R16, R17, R22, R29, R_BAT_PD1, R_ISO_PD1–3, R_PWM_1, R_PWM_B, R_DSCL, R_DSDA | 13 | 0805W8F1002T5E | C17414 | 0805 | Z/P |
+| 5,1 kΩ 1 % | R13, R14 | 2 | 0805W8F5101T5E | C27834 | 0805 | Z/P |
+| 4,7 kΩ 1 % | RP_1_1…RP_3_2 | 6 | 0805W8F4701T5E | C17673 | 0805 | Z/P |
+| 3 kΩ 1 % | R12 | 1 | 0805W8F3001T5E | C17661 | 0805 | Z/P |
+| 1 kΩ 1 % | R20, R_LED | 2 | 0805W8F1001T5E | C17513 | 0805 | Z/P |
+| 330 Ω 1 % | R11 | 1 | 0805W8F3300T5E | C17630 | 0805 | Z/P |
+| 220 Ω 1 % | R18 | 1 | 0805W8F2200T5E | C17557 | 0805 | Z/P |
+| 100 Ω 1 % | R_GATE1 | 1 | 0805W8F1000T5E | C17408 | 0805 | Z/P |
+| 1 Ω 1 % 1/4 W | R_SENSE1 | 1 | 1206W4F100KT5E | C17928 | 1206 | Z/P |
+| PTC 400 V (ochrana svorek) | PTC_1–3 | 3 | EPCOS B59907A0120A062 | C3760583 | 1210 | Ručně (Farnell) |
+
+## Kondenzátory a cívky
+
+| Hodnota | Ozn. | Ks | Díl | LCSC | Pouzdro | JLC |
+|---|---|---|---|---|---|---|
+| 100 nF X7R | C2, C3, C5, C6, C7, C14, C19, C22, C_PWM1 | 9 | CC0805KRX7R9BB104 | C49678 | 0805 | Z/P |
+| 1 µF X7R 50 V | C8, C16, C17, C18, C_PWM_B | 5 | CL21B105KBFNNNE | C28323 | 0805 | Z/P |
+| 10 µF X5R 25 V | C1, C4, C9, C10, C11, C15 | 6 | CL21A106KAYNNNE | C15850 | 0805 | Z/P |
+| 10 µF X5R 50 V | C13 | 1 | CL31A106KBHNNNE | C13585 | 1206 | Z/P |
+| 10 nF X7R | C_ADC_1–3 | 3 | CL21B103KBANNNC | C1710 | 0805 | Z/P |
+| 1 nF C0G 1 % (LC obvod) | C20, C21 | 2 | CC0805FRNPO9BN102 | C326587 | 0805 | Rozš. |
+| 22 µH (step-up, LC obvod) | L1, L2 | 2 | FNR6028S220MT | C168038 | 6 × 6 mm | Rozš. |
+
+## Relé, konektory, spínače
+
+| Funkce | Ozn. | Ks | Díl | LCSC | Pouzdro | JLC |
+|---|---|---|---|---|---|---|
+| Relé 2C, 3 V (oddělení svorek, 24V přepínač, zátěž) | K_ISO1–3, K_BAT1, K2 | 5 | Hongfa HFD3/3-SR | C5829646 | SMD (footprint TX2SA) | Rozš. |
+| Patice ZIF-14 | J2 | 1 | CONNFLY DS1044-140G | – (TME) | DIP-14 THT | Ručně |
+| USB-C 16pin | USBC1 | 1 | XUNPU TYPEC-304YSSW-ACP16 | C2840392 | SMD | Rozš. |
+| Konektor článku JST-PH 2pin | BAT | 1 | S2B-PH-SM4-TB | C295747 | SMD | Rozš. (lze ručně) |
+| Konektor displeje 1×8 | J_DISP | 1 | HX PM2.54-1x8P TP H8.5-ZQ | C48641756 | SMD | Rozš. (lze ručně) |
+| Vypínač | SW1 | 1 | MSK12C02 | C431540 | SMD | Rozš. (lze ručně) |
+| Tlačítka BOOT / RESET | SW2, SW3 | 2 | TS-1187A-B-A-B | C318884 | SMD 5 × 5 mm | Z/P |
+
+Mimo desku: článek Li-Pol 1S 400–500 mAh **s ochranným obvodem** (JST-PH, pin 1 = +) a displej (SPI TFT ST7735/ST7789 nebo I²C OLED).

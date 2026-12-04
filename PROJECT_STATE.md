@@ -1,3 +1,5 @@
+> ⚠️ **Archiv – starší verze v KiCadu.** Aktuální návrh je v EasyEDA Standard (projekt `maturitni_projekt`). Platný popis zapojení, mapa GPIO a kusovník jsou v `docs/hardware.md` a `docs/seznamSoucastek.md`.
+
 # Project State: Maturita (High-Precision Component Tester & Curve Tracer)
 
 ## 1. File Paths & Core Tooling
