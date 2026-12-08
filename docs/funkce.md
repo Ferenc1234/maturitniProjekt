@@ -42,7 +42,7 @@ Funkce označené **(FW)** nepotřebují žádný hardware navíc, jen firmware.
 - [x] Buzení báze/hradla: PWM (IO35) → RC 10 kΩ / 1 µF → sledovač OPA2333 (polovina B) → **R_B = 1 kΩ (0,1 %)** → T3. Vstup AIN3 měří napětí přímo na bázi/hradle.
 - [x] Proud báze/hradla až ≈ 2,4 mA (stačí pro citlivé tyristory a triaky). Napětí hradla 0–3,3 V.
 - [x] Patice ZIF-14 v rozložení jako **LCR-T7**: horní řada `1 2 3 1 2 3 2`, dolní řada `K K A 1 2 3 3` (K = T1, A = T2).
-- [x] **U_GS(th) MOSFETu až do ~20 V:** hradlo + drain na K, source na A, režim 24 V.
+- [x] **U_GS(th) MOSFETu až do ~20 V:** N-kanál hradlo + drain na K, source na A; P-kanál obráceně (source na K, hradlo + drain na A); režim 24 V.
 - [x] **IGBT:** U_GE(th) stejně jako u MOSFETu (G + C na K, E na A) a dioda v pouzdře (FW). IGBT od MOSFETu firmware spolehlivě nerozliší, typ volí uživatel.
 
 ### 1.6 Tester baterií
@@ -56,7 +56,7 @@ Funkce označené **(FW)** nepotřebují žádný hardware navíc, jen firmware.
   - mezi cívkou a kontakty je izolace 2000 VAC.
 - [x] V klidu je na svorce jen **snímací dělič**: PTC B59907A0120A062 → 5 × 100 kΩ → 3 × 1 kΩ (1 : 168, 400 V → 2,38 V). Za ním je 2 × 4,7 kΩ, 10 nF a svorková dioda BAT54S → ADC ESP32.
 - [x] **Vybíjení** 6 × 100 kΩ (600 kΩ) na každé svorce.
-- [x] Firmware připne měřicí jádro až když jsou všechny svorky ≤ 3 V (baterie ≤ 15 V).
+- [x] Firmware připne měřicí jádro jen k pasivní součástce: všechny svorky ≤ 0,2 V a postupně (nejdřív T2 na měřicí zem, znovu kontrola napětí T1/T3, pak T1/T3). Plovoucí zdroj se při předtestu rozdělí na ±U/2, proto nestačí kontrola jednotlivých svorek. Baterie do 15 V (plus na T1) mají vlastní vstupní sekvenci, viz [firmware.md](firmware.md).
 - [x] **Šroubovací svorkovnice J3** (3 × 5 mm, 250 V) pro měřicí hroty, paralelně k T1/T2/T3. Patice ZIF snese jen 50 V, a protože je paralelně, vidí stejné napětí.
 
 ### 1.8 Napájení, rozhraní, signalizace
@@ -106,7 +106,8 @@ Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný
 **Klasifikace do řady E12:**
 - Interval hodnoty se počítá s kombinovanou nejistotou σ = √(σ_náh² + σ_sys²), k = 3. Nepoužívá se „nejbližší hodnota“.
 - Když se interval překrývá se dvěma hodnotami řady, vypíší se obě s varováním.
-- Toleranční třídu 1 % / 5 % / 10 % lze spolehlivě rozlišit zhruba od 10 Ω do 1 MΩ.
+- Z jednoho měření nejde zjistit, v jaké toleranční třídě byla součástka vyrobená: rezistor ±10 % může mít přesně jmenovitou hodnotu, stejně jako kus ±1 %. Tester ukáže **odchylku od jmenovité hodnoty** a **nejpřísnější třídu (1 / 2 / 5 / 10 %), které tato odchylka odpovídá**. Například +7,1 % odpovídá jen třídě 10 %, takže rezistor nemůže být (nepoškozený) kus 1 % nebo 5 %.
+- Mezi třídami 1 % / 5 % / 10 % lze takto spolehlivě rozhodovat zhruba od 10 Ω do 1 MΩ (jinde je nejistota měření srovnatelná s 1 %).
 
 ---
 
@@ -144,5 +145,5 @@ Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný
 - [ ] Měřicí režimy: R, C, L, dioda, tranzistor, MOSFET, IGBT, tyristor/triak, baterie, napětí.
 - [ ] ESR, Vloss, velké kondenzátory a velké cívky.
 - [ ] Rychlý režim (identifikace) + přesný převod.
-- [ ] Klasifikace E12 s tolerancemi a barevné pruhy.
+- [ ] Klasifikace E12, odchylka od jmenovité hodnoty a barevné pruhy.
 - [ ] Web rozhraní (Wi-Fi zapnuté až po měření).

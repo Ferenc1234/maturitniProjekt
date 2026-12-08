@@ -88,12 +88,13 @@ Adresa 000 už není „nic“. Klidový stav je MUX_EN = 0, otevřený kanál j
 
 **Měření odporu:**
 - `TEST_2V5` (buffer reference) → R_ref → MEASURE_HIGH → svorka T1 → součástka → T2 → GND.
-- U = 2,5 V · R_x / (R_ref + R_x), takže R_x = R_ref · U / (2,5 V − U), vše vůči stejné referenci.
+- U = U_t · R_x / (R_ref + R_x), takže R_x = R_ref · U / (U_t − U), vše vůči stejné referenci (U_t = TEST_2V5 ≈ 2,5 V).
+- R_on multiplexeru je nad měřicím bodem, takže patří do R_ref (kalibruje se jako R_ref,ef = R_ref + R_on). Kontakty relé a patice jsou pod měřicím bodem, v sérii s R_x, a odečítají se nulováním se zkratem.
 - Na rozsahu 10 MΩ se navíc odečítá svod naměřený s otevřenými svorkami (viz [firmware.md](firmware.md)).
 
 **Buzení báze/hradla:**
 - IO35 PWM → 10 kΩ / 1 µF → OPA2333 (B) sledovač (`BASE_DRV`, zpětně i na IO7) → R_B3 1 kΩ 0,1 % → CORE_3 → relé K_ISO3 → T3.
-- I_B = (U_DRV − U_AIN3) / 1 kΩ. U_DRV se kalibruje přes AIN3 při rozepnutém K_ISO3.
+- NPN: I_B = (U_DRV − U_AIN3) / 1 kΩ (proud do báze). PNP: I_B = (U_AIN3 − U_DRV) / 1 kΩ (proud z báze) a přes R_ref teče proud emitoru, takže I_C = I_E − I_B. U_DRV se kalibruje přes AIN3 při rozepnutém K_ISO3.
 - Maximální proud hradla ≈ 2,4 mA (napájení 3,3 V, OPA2333 dá nejvýš ≈ 5 mA).
 
 ## 24V modul (list 4)
@@ -149,7 +150,7 @@ Rozložení jako u testeru LCR-T7 (K = T1, A = T2):
 
 - Tranzistory a třívývodové součástky do horní řady (`1 2 3`), otočení řeší posunutí o pozici.
 - Dvouvývodové součástky (R, C, L, diody) mezi K a A.
-- **U_GS(th) MOSFETu / U_GE(th) IGBT:** hradlo + drain (kolektor) na K, source (emitor) na A, režim 24 V.
+- **U_GS(th) MOSFETu / U_GE(th) IGBT:** hradlo + drain (kolektor) na K, source (emitor) na A, režim 24 V. Platí pro N-kanál; P-kanál obráceně (source na K, hradlo + drain na A).
 - Patice je dimenzovaná jen na **50 V**. Vyšší napětí a měřicí hroty patří do J3.
 
 **Role svorek:**

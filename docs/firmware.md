@@ -5,26 +5,35 @@ Hardware je bezpečný jen tehdy, když firmware dodržuje tato pravidla. Názvy
 ## 1. Bezpečnost (vždy, před každým měřením)
 
 1. **Po startu** jsou všechna relé rozepnutá (pull-downy), 24 V je vypnuté a multiplexer zakázaný (MUX_EN = 0).
-2. **Předtest svorek:**
+2. **Předtest svorek** (všechna K_ISO a K_BAT rozepnutá):
    - Opakovaně čti ADC_1/2/3 aspoň 40 ms (zachytí i střídavé napětí). Napětí na svorce = U_ADC × 168.
-   - Záporné napětí se čte jako 0 V. Zdroj mezi dvěma svorkami se ale přes vybíjecí rezistory rozdělí zhruba na ±U/2, takže **aspoň jedna svorka vždy ukáže kladné napětí**.
-   - Pokud je kterákoli svorka > 0,2 V, jde o aktivní zdroj (nabitý kondenzátor, baterie, síť).
-3. **K_ISO** (připojení měřicího jádra) spínej jen když jsou **všechny svorky ≤ 3 V**.
-4. **K_BAT** (zátěž baterie) spínej jen když je **plus na T1 a napětí ≤ 15 V**. Nikdy nespínej K_ISO a K_BAT stejné svorky současně. Výjimkou je měření baterie a ESR (kapitola 3), kdy K_ISO1 snímá napětí a K_BAT1 nese zátěž.
-5. Při napětí > 3 V: zobraz varování, rozsviť LED a počkej, až vybíjení (600 kΩ) sníží napětí. Ukazuj odpočet.
-6. **K2** přepínej jen při rozepnutém K_ISO1: rozepnout K_ISO → počkat → zkontrolovat ≤ 3 V → přepnout K2 → sepnout K_ISO. K_ISO drž sepnuté jen po dobu převodu.
-7. **Je připojené USB (VBUS_DET)?** Měření blokuj, protože nabíječka spojuje zem testeru s ochranným vodičem.
-8. Wi-Fi/BT jsou při měření vypnuté a zapínají se až po něm.
-9. Konzole přes **USB-CDC**, ne UART0 (jeho piny budí displej).
-10. **Multiplexer:** adresa 000 připojuje R30 10 MΩ. Když nemá být připojeno nic, drž MUX_EN = 0, nebo použij otevřený kanál S6 (101) / S8 (111).
+   - Záporné napětí se čte jako 0 V.
+   - Každá svorka má proti zemi snímací dělič a vybíjení (≈ 270 kΩ). Plovoucí zdroj U mezi dvěma svorkami se proto rozdělí na **+U/2 a −U/2**: kladná svorka ukáže polovinu napětí, záporná 0 V. Plovoucí zdroj 5 V mezi T1 a T2 tedy v předtestu ukáže jen 2,5 V a 0 V, i když po uzemnění T2 bude na T1 celých 5 V.
+3. **Vyhodnocení předtestu:**
+   - **Všechny svorky ≤ 0,2 V** → pasivní součástka, pokračuj bodem 4.
+   - **Kladné napětí jen na T1** (T2 a T3 ≤ 0,2 V) → zdroj nebo nabitý kondenzátor s plusem na T1. Připojit jen vstupní sekvencí pro baterie (kapitola 3, Baterie), jinak čekej na vybití.
+   - **Kladné napětí na T2 nebo T3** → obrácená polarita nebo zdroj na T3 (po připojení by na vstupy jádra přišlo záporné napětí). Nepřipojuj nic, varuj a čekej na vybití nebo vyzvi k otočení součástky.
+   - Práh 0,2 V odpovídá ≈ 1,2 mV na vstupu ADC ESP32. Při oživení ověř, že ho ADC po kalibraci a průměrování spolehlivě rozliší. Pokud ne, práh zvyš, ale přepočítej, jaké záporné napětí se pak může dostat na vstupy jádra (ADS1220 a TMUX1108 snesou nejvýš −0,3 V).
+4. **Postupné připojení pasivní součástky:**
+   1. Sepni jen **K_ISO2** (T2 → měřicí zem).
+   2. Počkej ≈ 5 ms a znovu čti ADC_1 a ADC_3 (jejich snímání je pořád připojené). Teď ukazují skutečné napětí vůči měřicí zemi.
+   3. Jen když jsou obě ≤ 0,2 V, sepni **K_ISO1** (a K_ISO3, pokud je potřeba). Jinak K_ISO2 hned rozepni a vrať se k bodu 2.
+   - Nikdy nespínej K_ISO podle napětí z předtestu samotného (bez kroku 2) a nikdy při napětí nad 0,2 V. Starý limit „≤ 3 V“ neplatí: plovoucí zdroj by ho prošel s dvojnásobným skutečným napětím.
+5. **K_BAT** (zátěž baterie) spínej jen s **plusem na T1 a napětím ≤ 15 V ověřeným po připojení**: po vstupní sekvenci pro baterie, nebo u kondenzátoru, který nabil sám tester při měření ESR. Nikdy nespínej K_ISO a K_BAT stejné svorky současně. Výjimkou je měření baterie a ESR (kapitola 3), kdy K_ISO1 snímá napětí a K_BAT1 nese zátěž.
+6. **Nabitá součástka (> 0,2 V):** zobraz varování, rozsviť LED a počkej, až vybíjení (≈ 270 kΩ na svorce) sníží napětí pod 0,2 V. Ukazuj odpočet.
+7. **K2** přepínej jen při rozepnutém K_ISO1: rozepnout K_ISO1 → počkat → zkontrolovat napětí → přepnout K2 → sepnout K_ISO1. K_ISO drž sepnuté jen po dobu převodu.
+8. **Je připojené USB (VBUS_DET)?** Měření blokuj, protože nabíječka spojuje zem testeru s ochranným vodičem.
+9. Wi-Fi/BT jsou při měření vypnuté a zapínají se až po něm.
+10. Konzole přes **USB-CDC**, ne UART0 (jeho piny budí displej).
+11. **Multiplexer:** adresa 000 připojuje R30 10 MΩ. Když nemá být připojeno nic, drž MUX_EN = 0, nebo použij otevřený kanál S6 (101) / S8 (111).
 
 ## 2. Kalibrace
 
 | Co | Jak | Kdy |
 |---|---|---|
-| Rozsahy R (1k–1M) | přesný známý rezistor na T1–T2; uloží se R_ref + R_on multiplexeru | jednou (NVS) |
+| Rozsahy R (1k–1M) | přesný známý rezistor R_cal na T1–T2 (po nulování se zkratem): R_ref,ef = (R_cal + R_k) · (U_t − U) / U. R_ref,ef už obsahuje R_on multiplexeru. | jednou (NVS) |
 | Rozsah 10 MΩ (R30, 1 %) | libovolný rezistor 1–10 MΩ změř na rozsahu 1 MΩ (R5, 0,1 %) i na rozsahu 10 MΩ a dopočítej R30 → ≈ 0,2–0,3 % | jednou (NVS) |
-| Nulování R | zkratované svorky (odpor kontaktů relé/patice ≈ 0,3–0,8 Ω) a otevřené svorky (svod) | před měřením |
+| Nulování R | zkratované svorky → R_k (odpor kontaktů relé/patice ≈ 0,3–0,8 Ω); otevřené svorky → svod | před měřením |
 | Nulování 10 MΩ | otevřené svorky → vodivost svodu G₀ (vstup ADC, multiplexer, deska) | před měřením na rozsahu 10 MΩ |
 | LC | f₀ bez součástky a f₁ s připnutým C21 (1 nF) → C₀ a L₂ | před měřením C/L |
 | Rozptylová C | otevřené svorky → odečíst | před měřením C |
@@ -43,7 +52,10 @@ Hardware je bezpečný jen tehdy, když firmware dodržuje tato pravidla. Názvy
 ### Odpor
 1. Vyber rozsah (S2–S5) tak, aby R_x ≈ R_ref.
 2. Spusť převod AIN0 (20 SPS, 50/60Hz filtr).
-3. Vypočti R_x = R_ref · U / (2,5 − U) a odečti R_on a kontakty.
+3. Vypočti R_x = R_ref,ef · U / (U_t − U) − R_k.
+   - U_t = TEST_2V5 (≈ 2,5 V, stejná reference jako ADC).
+   - R_ref,ef je kalibrovaný součet R_ref + R_on. R_on multiplexeru je v horním rameni děliče (nad bodem, kde se měří napětí), proto se od výsledku **znovu neodečítá**. Příklad: R_ref = 1 kΩ, R_on = 2,5 Ω, skutečných 100 Ω → s R_ref,ef = 1002,5 Ω vyjde 100 Ω; kdyby se R_on odečetl ještě jednou, vyšlo by 97,5 Ω.
+   - R_k (kontakty relé a patice) je pod bodem měření, v sérii s R_x, a odečítá se z nulování se zkratem.
 4. Klasifikace E12 pracuje s intervalem ±3σ. Při překryvu se dvěma hodnotami vypiš obě.
 
 ### Odpor 10–50 MΩ (kanál S1, R30)
@@ -79,7 +91,7 @@ Plus na T1, minus na T2 (stejně jako u baterie).
 ### Cívka
 - **Malé (0,5 µH – 10 mH):** LC metoda. L_x je paralelně k L₂ (22 µH), L_x = L₂ · L_p / (L₂ − L_p). Přesnost klesá s poměrem L_x / L₂, proto nuluj těsně před měřením.
 - **Velké (≳ 1–2 H):** skok 2,5 V přes 1 kΩ (S2), AIN0 na 2000 SPS.
-  - Prolož průběh časovou konstantou τ = L / (1 kΩ + R_L + R_on). R_L plyne z ustálené hodnoty.
+  - Prolož průběh časovou konstantou τ = L / (R_ref,ef + R_k + R_L) (R_ref,ef rozsahu 1 kΩ). R_L plyne z ustálené hodnoty.
   - Přesnost ~±10 %. Rozsah 10 mH – 1 H je jen orientační.
 
 ### Dioda, LED, Zenerova dioda
@@ -91,14 +103,21 @@ Plus na T1, minus na T2 (stejně jako u baterie).
   4. Proud I_DUT = I_zdroj − U / 110 kΩ.
 
 ### Bipolární tranzistor
-- NPN: C-B-E = T1-T3-T2.
-- PNP: E-B-C = T1-T3-T2 (báze se budí pod emitor).
-- I_B = (U_DRV − U_AIN3) / 1 kΩ, I_C = (2,5 − U_AIN0) / R_ref, hFE = I_C / I_B.
+- **NPN:** C-B-E = T1-T3-T2. Proud báze teče do báze, přes R_ref teče proud kolektoru:
+  - I_B = (U_DRV − U_AIN3) / R_B3
+  - I_C = (U_t − U_AIN0) / R_ref,ef
+  - hFE = I_C / I_B
+- **PNP:** E-B-C = T1-T3-T2 (báze se budí pod emitor). Proud báze teče **z báze** do BASE_DRV a přes R_ref teče proud **emitoru**:
+  - I_B = (U_AIN3 − U_DRV) / R_B3
+  - I_E = (U_t − U_AIN0) / R_ref,ef
+  - I_C = I_E − I_B, hFE = I_C / I_B
+- Znaménko I_B zároveň kontroluje typ: když vyjde záporné, je tranzistor jiného typu nebo otočený.
 - Typ a orientaci pozná firmware z diodových testů B-E a B-C. Když je součástka otočená, vyzve k otočení.
 
 ### MOSFET
-- **Logic-level:** D-G-S = T1-T3-T2, rampa U_GS z PWM, prah při zvoleném I_D.
+- **Logic-level:** N-kanál D-G-S = T1-T3-T2, rampa U_GS z PWM, prah při zvoleném I_D. P-kanál S-G-D = T1-T3-T2, hradlo se budí pod source (|U_GS| nejvýš ≈ 2,5 V).
 - **U_GS(th) do ~20 V:** v patici hradlo + drain na K, source na A, režim 24 V, U_GS = AIN2 × 11 při ≈ 5,7 mA.
+  - Platí pro **N-kanál**. P-kanál se zasouvá obráceně: **source na K, hradlo + drain na A**; pak je napětí na K rovno |U_GS(th)|. Zasunutý jako N-kanál by vedl substrátovou diodou a firmware by změřil jen její úbytek (≈ 0,6 V) → takový výsledek označ jako „dioda / zkontroluj orientaci“.
   - Tento režim spouštěj jen po výslovném výběru uživatelem a s obrázkem orientace.
   - Při špatném zasunutí by hradlo logic-level MOSFETu dostalo až 20 V.
 
@@ -117,9 +136,22 @@ Anoda (MT2) na T1, katoda (MT1) na T2, hradlo na T3, režim 24 V:
 - Běžné a výkonové typy (BT136/137/139, BTA16, BT151) potřebují 15–50 mA a nepodporují se.
 
 ### Baterie
-1. **Napětí naprázdno (OCV):**
-   - Článek ≤ 2,4 V: přímo na AIN0 (K2 v klidu, multiplexer vypnutý).
-   - Vyšší napětí: K2 sepnuté, **24 V vypnuté** (jinak zdroj proudu nabíjí měřený článek), AIN2 × 11.
+Plus na T1, minus na T2, T3 volná. Baterie je zdroj, proto má vlastní vstupní sekvenci místo bodu 4 z kapitoly 1.
+
+**Vstupní sekvence (do 15 V):**
+1. **Předtest** (kapitola 1, bod 2): musí platit U1 > 0,2 V, U2 ≤ 0,2 V a U3 ≤ 0,2 V. Zdroj mezi T1 a T2 se rozdělí napůl, takže odhad napětí je U ≈ 2 × U1.
+   - Jiná kombinace → nepřipojuj (obrácená polarita nebo zdroj na T3) a vyzvi k otočení.
+   - Odhad > 15 V → jen zobraz napětí, svorky zůstanou odpojené.
+2. **24 V vypni** (EN_BOOST = 0), jinak by zdroj proudu nabíjel měřený článek. Multiplexer zakázaný (MUX_EN = 0), K2 v klidu, K_ISO1 rozepnuté.
+3. **Sepni K_ISO2** (T2 → měřicí zem). Počkej ≈ 5 ms a znovu čti ADC_1: teď ukazuje celé napětí U vůči měřicí zemi.
+   - U musí být ≈ 2 × hodnota z předtestu (±10 %) a ≤ 15 V. Jinak K_ISO2 hned rozepni a skonči: zdroj není mezi T1 a T2.
+4. **Zvol cestu** (K_ISO1 je pořád rozepnuté, takže K2 se smí přepnout):
+   - U ≤ 2,2 V: K2 zůstane v klidu, T1 půjde přímo na AIN0 (MEASURE_HIGH).
+   - U > 2,2 V: přepni K2 na 24V větev. T1 pak jde přes dělič 100k/10k na AIN2 a AIN0 vyšší napětí nikdy neuvidí.
+5. **Sepni K_ISO1** a změř napětí naprázdno (OCV): AIN0 přímo, nebo AIN2 × 11.
+
+**Měření:**
+1. **Napětí naprázdno (OCV)** podle kroku 5.
 2. **Vnitřní odpor:** K_BAT1 + PWM na Q_LOAD1, proud z AIN1 (1 mV/mA). R_i = ΔU / ΔI. Odpor zpětné cesty (kontakty) se odečte nulováním se zkratem.
 3. **Proud a výkon:**
    - Výkon v MOSFETu I × (U_bat − I × 1 Ω) drž do ~1 W po dobu několika sekund.
@@ -129,6 +161,7 @@ Anoda (MT2) na T1, katoda (MT1) na T2, hradlo na T3, režim 24 V:
    - Test 2–5 s (OCV → zátěž → zotavení).
    - Stav nabití (SoC) podle tabulky OCV pro danou chemii, zdraví článku podle R_i.
    - Odhad: typická kapacita × SoC × zdraví (±20–30 %).
+5. **Konec:** rozepni K_BAT1, pak K_ISO1, pak K_ISO2 a vrať K2 do klidu.
 
 ## 4. Ovládání
 

@@ -1,8 +1,8 @@
 # maturitniProjekt – bateriový tester součástek
 
-Ruční tester elektronických součástek na **ESP32-S3**. Neukazuje jen „přesnou hodnotu“, ale hlavně **do které hodnoty řady E12 součástka patří a s jakou tolerancí**.
+Ruční tester elektronických součástek na **ESP32-S3**. Neukazuje jen „přesnou hodnotu“, ale hlavně **do které hodnoty řady E12 součástka patří a jak daleko je od ní**.
 
-Příklad: rezistor naměřený jako 2356 Ω je pro praxi nesmyslné číslo. Tester ukáže **2k2 (E12), odchylka +7,1 %** a barevné pruhy. Když hodnota padne do překryvu tolerancí dvou hodnot řady, vypíše obě a upozorní, že je potřeba zkontrolovat značení.
+Příklad: rezistor naměřený jako 2356 Ω je pro praxi nesmyslné číslo. Tester ukáže **2k2 (E12), odchylka +7,1 %** (odpovídá jen toleranci 10 %) a barevné pruhy. Původní toleranci, se kterou byla součástka vyrobená, z jednoho měření zjistit nejde, jen to, do které třídy se naměřená odchylka vejde. Když hodnota padne do překryvu tolerancí dvou hodnot řady, vypíše obě a upozorní, že je potřeba zkontrolovat značení.
 
 ## Co umí změřit
 
