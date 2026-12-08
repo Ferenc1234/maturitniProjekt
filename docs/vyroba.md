@@ -12,13 +12,18 @@
 
 ## Co osadí JLCPCB a co se pájí ručně
 
-| Součástka | Proč ručně | Kde koupit |
+Economic PCBA dnes osadí i vývodové (THT) díly z knihovny JLC, pokud jsou v ní označené „Economic and Standard“. Stav k 9. 12. 2026:
+
+| Součástka | Kdo osadí | Proč / jak |
 |---|---|---|
-| U8 ESP32-S3-WROOM-1-N8 | moduly ESP32 vyžadují dražší Standard PCBA | LCSC, TME, GM |
-| PTC_1–3 B59907A0120A062 | JLC je nemá skladem | Farnell |
-| J2 ZIF-14 CONNFLY DS1044-140G | vývodová (THT) | TME |
-| J3 svorkovnice KF301-5.0-3P (C474882) | vývodová (THT) | LCSC, TME, GM |
-| *volitelně* BAT (JST-PH), SW1 (MSK12C02), J_DISP | ušetří 3 × 3,07 USD za výměnu podavačů | TME, GM |
+| U8 ESP32-S3-WROOM-1-N8 | **ručně** | Všechny moduly ESP32-S3 jsou u JLC „Standard Only“. Osadit ho dá JLC jen ve Standard PCBA (setup 25,56 USD místo 8,18 USD). |
+| J2 patice ZIF CONNFLY DS1044-140G | **ručně** | JLC ji nemá v knihovně (TME). |
+| PTC_1–3 B59907A0120A062 | JLC po pre-orderu | U JLC 0 ks skladem; pre-order ≈ 27 dní, min. 30 ks (≈ 9 USD). Bez pre-orderu ručně (Farnell, DigiKey). |
+| J3 svorkovnice KF301-5.0-3P (C474882) | JLC (THT) | Skladem, malý příplatek za vývod. |
+| BAT konektor PH 2,0 mm (C53055418) | JLC | Náhrada vyprodaného JST S2B-PH-SM4-TB, stejné plošky. |
+| *volitelně* BAT, SW1 (MSK12C02), J_DISP | ručně | ušetří 3 × 3,07 USD za výměnu podavačů |
+
+Kompletní kontrola skladu je na konci [seznamSoucastek.md](seznamSoucastek.md).
 
 **ESP32 ručně:** ve středu modulu je zemnicí plocha. Na DPS pod ní jsou prokovy, aby se dala propájet ze spodní strany, nebo použijte horkovzdušnou stanici.
 
@@ -33,11 +38,11 @@
 | Součástky pro 2 desky | ≈ 37 |
 | **Celkem** | **≈ 108** (≈ 98 s volitelnými ručními díly) |
 
-K tomu doprava (≈ 10–20 USD), 21 % DPH a ručně pájené díly (2 × ESP32, 6 × PTC, 2 × ZIF, 2 × svorkovnice J3).
+K tomu doprava (≈ 10–20 USD), 21 % DPH a ručně pájené díly (2 × ESP32, 2 × ZIF, případně 6 × PTC). Svorkovnice J3 a PTC (po pre-orderu) osadí JLC: + pár USD za vývody a díly.
 
 Druhé tlačítko SW4, R_BTN2 a R30 (10 MΩ, základní díl) nepřidávají žádný nový rozšířený díl, cena se nemění.
 
-Před objednáním ověřte sklad u JLC hlavně u těchto dílů: relé C5829646, TLV3201 C133590, cívka C168038, svorkovnice C474882.
+Před objednáním ověřte sklad u JLC hlavně u těchto dílů: TLV3201 C133590 (9. 12. jen 90 ks), cívka C168038, relé C5829646.
 
 ## Stav DPS (prosinec 2026)
 

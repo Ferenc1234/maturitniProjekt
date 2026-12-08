@@ -1,17 +1,19 @@
 # Seznam součástek (BOM)
 
-Stav k 6. 12. 2026, vytaženo z DPS v EasyEDA (projekt `maturitni_projekt`). Celkem **162 součástek, 48 druhů**.
+Stav k 9. 12. 2026, vytaženo z DPS v EasyEDA (projekt `maturitni_projekt`). Celkem **162 součástek, 48 druhů**. Sklad JLCPCB ověřen 9. 12. 2026 (tabulka na konci).
 
 Sloupec JLC (cena u JLCPCB Economic PCBA):
 - **Z/P** = základní nebo preferovaný díl (bez poplatku)
 - **Rozš.** = rozšířený díl (+3,07 USD za objednávku)
-- **Ručně** = pájí se ručně, JLC neosazuje
+- **THT** = vývodová součástka, JLC ji v Economic PCBA připájí ručně/vlnou (malý příplatek za vývod)
+- **Pre-order** = JLC ji nemá skladem, dá se u JLC předobjednat a pak ji osadí
+- **Ručně** = pájí se ručně, JLC ji v Economic PCBA neosadí
 
 ## Integrované obvody a moduly
 
 | Funkce | Ozn. | Ks | Díl | LCSC | Pouzdro | JLC |
 |---|---|---|---|---|---|---|
-| Mikrokontrolér (Wi-Fi/BT) | U8 | 1 | ESP32-S3-WROOM-1-N8 | C2913198 | modul | Ručně |
+| Mikrokontrolér (Wi-Fi/BT) | U8 | 1 | ESP32-S3-WROOM-1-N8 | C2913198 | modul | Ručně (JLC jen ve Standard PCBA) |
 | 24bit Σ-Δ ADC | U2 | 1 | TI ADS1220IPWR | C48263 | TSSOP-16 | Rozš. |
 | Reference 2,5 V | U3 | 1 | TI REF5025AIDR | C11341 | SOIC-8 | Rozš. |
 | Zero-drift OZ (buffer + buzení báze) | U4 | 1 | TI OPA2333AIDR | C38732 | SOIC-8 | Rozš. |
@@ -53,7 +55,7 @@ Sloupec JLC (cena u JLCPCB Economic PCBA):
 | 220 Ω 1 % | R18 | 1 | 0805W8F2200T5E | C17557 | 0805 | Z/P |
 | 100 Ω 1 % | R_GATE1 | 1 | 0805W8F1000T5E | C17408 | 0805 | Z/P |
 | 1 Ω 1 % 1/4 W | R_SENSE1 | 1 | 1206W4F100KT5E | C17928 | 1206 | Z/P |
-| PTC 400 V (ochrana svorek) | PTC_1–3 | 3 | EPCOS B59907A0120A062 | C3760583 | 1210 | Ručně (Farnell) |
+| PTC 400 V (ochrana svorek) | PTC_1–3 | 3 | EPCOS B59907A0120A062 | C3760583 | 1210 | Pre-order (nebo ručně, Farnell) |
 
 ## Kondenzátory a cívky
 
@@ -73,11 +75,26 @@ Sloupec JLC (cena u JLCPCB Economic PCBA):
 |---|---|---|---|---|---|---|
 | Relé 2C, 3 V (oddělení svorek, 24V přepínač, zátěž) | K_ISO1–3, K_BAT1, K2 | 5 | Hongfa HFD3/3-SR | C5829646 | SMD (footprint TX2SA) | Rozš. |
 | Patice ZIF-14 | J2 | 1 | CONNFLY DS1044-140G | – (TME) | DIP-14 THT | Ručně |
-| Šroubovací svorkovnice 3 × 5 mm, 250 V (hroty, paralelně k T1–T3) | J3 | 1 | KF301-5.0-3P | C474882 | THT | Ručně |
+| Šroubovací svorkovnice 3 × 5 mm, 250 V (hroty, paralelně k T1–T3) | J3 | 1 | KF301-5.0-3P | C474882 | THT | THT (osadí JLC) |
 | USB-C 16pin | USBC1 | 1 | XUNPU TYPEC-304YSSW-ACP16 | C2840392 | SMD | Rozš. |
-| Konektor článku JST-PH 2pin | BAT | 1 | S2B-PH-SM4-TB | C295747 | SMD | Rozš. (lze ručně) |
+| Konektor článku PH 2,0 mm 2pin, boční (náhrada JST S2B-PH-SM4-TB, stejné plošky) | BAT | 1 | LXWCONN PH2.0mm-2P-WT | C53055418 | SMD | Rozš. |
 | Konektor displeje 1×8 | J_DISP | 1 | HX PM2.54-1x8P TP H8.5-ZQ | C48641756 | SMD | Rozš. (lze ručně) |
 | Vypínač | SW1 | 1 | MSK12C02 | C431540 | SMD | Rozš. (lze ručně) |
 | Tlačítka BTN1 (BOOT) / RESET / BTN2 | SW2, SW3, SW4 | 3 | TS-1187A-B-A-B | C318884 | SMD 5 × 5 mm | Z/P |
 
 Mimo desku: článek Li-Pol 1S 400–500 mAh **s ochranným obvodem** (JST-PH, pin 1 = +) a displej (SPI TFT ST7735/ST7789 nebo I²C OLED).
+
+## Sklad JLCPCB a Economic PCBA (ověřeno 9. 12. 2026)
+
+Pro 2 osazené desky jsou všechny díly skladem kromě níže uvedených. Všechny díly kromě ESP32 modulu jsou v knihovně JLC označené „Economic and Standard“.
+
+| Díl | LCSC | Sklad JLC | Potřeba (2 desky) | Poznámka |
+|---|---|---|---|---|
+| ESP32-S3-WROOM-1-N8 (U8) | C2913198 | 4 146 | 2 | JLC ho osadí jen ve **Standard PCBA**. Všechny moduly ESP32-S3 (WROOM, MINI, i od jiných výrobců) jsou „Standard Only“ nebo nejsou skladem; v Economic jde jen samotný čip ESP32-S3. |
+| PTC B59907A0120A062 | C3760583 | 0 | 6 | Pre-order u JLC (≈ 27 dní, min. 30 ks, ≈ 0,30 USD/ks), pak ho JLC osadí. Jinak Farnell/DigiKey a ruční pájení. Náhrada skladem není: jediný 400V PTC skladem je vývodový s odporem 18 Ω a přídržným proudem 200 mA, což by změnilo chování ochrany. |
+| JST S2B-PH-SM4-TB (BAT) | C295747 | 0 | 2 | Vyprodáno → nahrazeno LXWCONN PH2.0mm-2P-WT (C53055418, 11 617 ks), plošky se liší o < 0,1 mm. |
+| TLV3201AIDCKT (U6) | C133590 | 90 | 2 | málo kusů, objednat brzy |
+| FNR6028S220MT (L1, L2) | C168038 | 318 | 4 | OK |
+| HFD3/3-SR (relé) | C5829646 | 399 | 10 | OK |
+| Patice ZIF CONNFLY DS1044-140G (J2) | – | – | 2 | JLC ji nemá v knihovně → pájí se ručně (TME). |
+

@@ -2,6 +2,15 @@
 
 Záloha stavu před opravami: projekt `maturitni_projekt záloha`. Aktuální rozsahy a přesnost jsou v [funkce.md](funkce.md), kontrola vyrobitelnosti v [vyroba.md](vyroba.md).
 
+## 10. kolo (9. 12. 2026) – osazení u JLCPCB a sklad
+
+- **BAT:** JST S2B-PH-SM4-TB (C295747) je u JLC vyprodaný (5 → 0 ks). Nahrazen konektorem LXWCONN PH2.0mm-2P-WT (C53055418, 11 617 ks, Economic). Footprint z knihovny EasyEDA: signálové plošky ±1,00 mm, 1,0 × 3,5 mm (dříve 3,8 mm), posun o 0,08 mm; montážní plošky ±3,35 mm. Zapojení pinů stejné (1 = VBAT, 2 = GND). Po „Update PCB“: spoje končí uvnitř nových plošek, DRC 144 (žádné hlášení u BAT), všech 99 zemních plošek v jedné síti.
+- **J3** svorkovnici osadí JLC (THT v Economic PCBA, C474882 skladem).
+- **PTC_1–3:** u JLC 0 ks; stejný díl jde u JLC předobjednat (≈ 27 dní, min. 30 ks). Rovnocenná náhrada skladem není.
+- **U8 ESP32-S3:** všechny moduly ESP32-S3 jsou u JLC „Standard Only“ (nebo nejsou skladem). V Economic PCBA by šel jen samotný čip ESP32-S3FN8 (8 MB flash v pouzdře) s krystalem, anténou a RF přizpůsobením přímo na desce. Zatím beze změny, modul se pájí ručně.
+- **J2** patice ZIF zůstává ručně (JLC ji nemá).
+- Kontrola skladu všech 48 druhů: tabulka v [seznamSoucastek.md](seznamSoucastek.md).
+
 ## 9. kolo (6. 12. 2026) – rozsah 10 MΩ a funkce jen ve firmwaru
 
 Schéma i DPS uložené, „Update PCB“ proveden, 162 součástek.
