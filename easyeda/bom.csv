@@ -1,5 +1,5 @@
 ﻿Comment,Designator,Footprint,LCSC Part #,Manufacturer,Manufacturer Part,JLC Class,Quantity
-"S2B-PH-SM4-TB(LF)(SN)","BAT","CONN-SMD_P2.00_S2B-PH-SM4-TB-LF-SN","C295747","JST","S2B-PH-SM4-TB(LF)(SN)","Extended Part","1"
+"PH2.0mm-2P-WT","BAT","CONN-SMD_2P-P2.00_PH2.0-2PWT","C53055418","LXWCONN(连兴旺电子)","PH2.0mm-2P-WT","Extended Part","1"
 "10nF","C_ADC_1,C_ADC_2,C_ADC_3","C0805","C1710","SAMSUNG(三星)","CL21B103KBANNNC","Basic Part","3"
 "100nF","C_PWM1,C2,C3,C5,C6,C7,C14,C19,C22","C0805","C49678","YAGEO(国巨)","CC0805KRX7R9BB104","Basic Part","9"
 "10uF","C1,C4,C9,C10,C11,C15","C0805","C15850","SAMSUNG(三星)","CL21A106KAYNNNE","Basic Part","6"
