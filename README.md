@@ -46,9 +46,12 @@ Popis zapojení: [docs/hardware.md](docs/hardware.md).
 | `docs/seznamSoucastek.md` | kusovník (BOM) s čísly LCSC |
 | `docs/porovnani.md` | srovnání s testery LCR-T7, GM328A, FNIRSI LCR-P1 a Peak DCA75 |
 | `docs/historie-navrhu.md` | historie změn schématu a DPS (kola 1–9) |
+| `easyeda/` | **aktuální návrh**: zdrojové soubory EasyEDA (7 listů schématu + DPS), náhledy SVG, kusovník CSV |
 | `kicad/`, `scripts/`, `PROJECT_STATE.md`, `GEMINI.md` | **starší verze** návrhu v KiCadu a pomocné skripty (archiv) |
 
-Aktuální schéma a DPS jsou v **EasyEDA Standard** (projekt `maturitni_projekt`, 7 listů schématu + DPS).
+Aktuální schéma a DPS jsou v **EasyEDA Standard** (projekt `maturitni_projekt`, 7 listů schématu + DPS). Export je ve složce [easyeda/](easyeda/), listy schématu jdou prohlížet přímo jako SVG (např. [analogové jádro](easyeda/sch3_analog.svg)).
+
+![DPS 100 × 100 mm, horní vrstva červeně, spodní modře](docs/img/dps.png)
 
 ## Stav projektu
 
