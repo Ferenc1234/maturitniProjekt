@@ -1,6 +1,6 @@
 # Seznam součástek (BOM)
 
-Stav k 4. 12. 2026, vytaženo z DPS v EasyEDA (projekt `maturitni_projekt`). Celkem **158 součástek, 46 druhů**.
+Stav k 6. 12. 2026, vytaženo z DPS v EasyEDA (projekt `maturitni_projekt`). Celkem **162 součástek, 48 druhů**.
 
 Sloupec JLC (cena u JLCPCB Economic PCBA):
 - **Z/P** = základní nebo preferovaný díl (bez poplatku)
@@ -41,7 +41,8 @@ Sloupec JLC (cena u JLCPCB Economic PCBA):
 | 10 kΩ 0,1 % | R3, R8 | 2 | RT0805BRD0710KL | C110775 | 0805 | Rozš. |
 | 100 kΩ 0,1 % | R4, R10, RD_1_1…RD_3_5 | 17 | RT0805BRD07100KL | C122537 | 0805 | Rozš. |
 | 1 MΩ 0,1 % | R5 | 1 | RT0805BRD071ML | C706228 | 0805 | Rozš. |
-| 100 kΩ 1 % | R6, R7, R15, R23–R28, RPD_1, RDIS_1_1…RDIS_3_6 | 28 | 0805W8F1003T5E | C149504 | 0805 | Z/P |
+| 10 MΩ 1 % (rozsah 10–50 MΩ) | R30 | 1 | 0603WAF1005T5E | C7250 | 0603 | Z/P |
+| 100 kΩ 1 % | R6, R7, R15, R23–R28, RPD_1, R_BTN2, RDIS_1_1…RDIS_3_6 | 29 | 0805W8F1003T5E | C149504 | 0805 | Z/P |
 | 39 kΩ 1 % | R21 | 1 | 0805W8F3902T5E | C25826 | 0805 | Z/P |
 | 10 kΩ 1 % | R9, R16, R17, R22, R29, R_BAT_PD1, R_ISO_PD1–3, R_PWM_1, R_PWM_B, R_DSCL, R_DSDA | 13 | 0805W8F1002T5E | C17414 | 0805 | Z/P |
 | 5,1 kΩ 1 % | R13, R14 | 2 | 0805W8F5101T5E | C27834 | 0805 | Z/P |
@@ -72,10 +73,11 @@ Sloupec JLC (cena u JLCPCB Economic PCBA):
 |---|---|---|---|---|---|---|
 | Relé 2C, 3 V (oddělení svorek, 24V přepínač, zátěž) | K_ISO1–3, K_BAT1, K2 | 5 | Hongfa HFD3/3-SR | C5829646 | SMD (footprint TX2SA) | Rozš. |
 | Patice ZIF-14 | J2 | 1 | CONNFLY DS1044-140G | – (TME) | DIP-14 THT | Ručně |
+| Šroubovací svorkovnice 3 × 5 mm, 250 V (hroty, paralelně k T1–T3) | J3 | 1 | KF301-5.0-3P | C474882 | THT | Ručně |
 | USB-C 16pin | USBC1 | 1 | XUNPU TYPEC-304YSSW-ACP16 | C2840392 | SMD | Rozš. |
 | Konektor článku JST-PH 2pin | BAT | 1 | S2B-PH-SM4-TB | C295747 | SMD | Rozš. (lze ručně) |
 | Konektor displeje 1×8 | J_DISP | 1 | HX PM2.54-1x8P TP H8.5-ZQ | C48641756 | SMD | Rozš. (lze ručně) |
 | Vypínač | SW1 | 1 | MSK12C02 | C431540 | SMD | Rozš. (lze ručně) |
-| Tlačítka BOOT / RESET | SW2, SW3 | 2 | TS-1187A-B-A-B | C318884 | SMD 5 × 5 mm | Z/P |
+| Tlačítka BTN1 (BOOT) / RESET / BTN2 | SW2, SW3, SW4 | 3 | TS-1187A-B-A-B | C318884 | SMD 5 × 5 mm | Z/P |
 
 Mimo desku: článek Li-Pol 1S 400–500 mAh **s ochranným obvodem** (JST-PH, pin 1 = +) a displej (SPI TFT ST7735/ST7789 nebo I²C OLED).

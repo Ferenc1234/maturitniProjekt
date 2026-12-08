@@ -4,31 +4,41 @@ Hardware je bezpečný jen tehdy, když firmware dodržuje tato pravidla. Názvy
 
 ## 1. Bezpečnost (vždy, před každým měřením)
 
-1. **Po startu** jsou všechna relé rozepnutá (pull-downy), 24 V je vypnuté a multiplexer zakázaný.
+1. **Po startu** jsou všechna relé rozepnutá (pull-downy), 24 V je vypnuté a multiplexer zakázaný (MUX_EN = 0).
 2. **Předtest svorek:**
    - Opakovaně čti ADC_1/2/3 aspoň 40 ms (zachytí i střídavé napětí). Napětí na svorce = U_ADC × 168.
    - Záporné napětí se čte jako 0 V. Zdroj mezi dvěma svorkami se ale přes vybíjecí rezistory rozdělí zhruba na ±U/2, takže **aspoň jedna svorka vždy ukáže kladné napětí**.
    - Pokud je kterákoli svorka > 0,2 V, jde o aktivní zdroj (nabitý kondenzátor, baterie, síť).
 3. **K_ISO** (připojení měřicího jádra) spínej jen když jsou **všechny svorky ≤ 3 V**.
-4. **K_BAT** (zátěž baterie) spínej jen když je **plus na T1 a napětí ≤ 15 V**. Nikdy nespínej K_ISO a K_BAT stejné svorky současně. Výjimkou je měření baterie (kapitola 3, Baterie), kdy K_ISO1 snímá napětí a K_BAT1 nese zátěž.
+4. **K_BAT** (zátěž baterie) spínej jen když je **plus na T1 a napětí ≤ 15 V**. Nikdy nespínej K_ISO a K_BAT stejné svorky současně. Výjimkou je měření baterie a ESR (kapitola 3), kdy K_ISO1 snímá napětí a K_BAT1 nese zátěž.
 5. Při napětí > 3 V: zobraz varování, rozsviť LED a počkej, až vybíjení (600 kΩ) sníží napětí. Ukazuj odpočet.
 6. **K2** přepínej jen při rozepnutém K_ISO1: rozepnout K_ISO → počkat → zkontrolovat ≤ 3 V → přepnout K2 → sepnout K_ISO. K_ISO drž sepnuté jen po dobu převodu.
 7. **Je připojené USB (VBUS_DET)?** Měření blokuj, protože nabíječka spojuje zem testeru s ochranným vodičem.
 8. Wi-Fi/BT jsou při měření vypnuté a zapínají se až po něm.
 9. Konzole přes **USB-CDC**, ne UART0 (jeho piny budí displej).
+10. **Multiplexer:** adresa 000 připojuje R30 10 MΩ. Když nemá být připojeno nic, drž MUX_EN = 0, nebo použij otevřený kanál S6 (101) / S8 (111).
 
 ## 2. Kalibrace
 
 | Co | Jak | Kdy |
 |---|---|---|
 | Rozsahy R (1k–1M) | přesný známý rezistor na T1–T2; uloží se R_ref + R_on multiplexeru | jednou (NVS) |
+| Rozsah 10 MΩ (R30, 1 %) | libovolný rezistor 1–10 MΩ změř na rozsahu 1 MΩ (R5, 0,1 %) i na rozsahu 10 MΩ a dopočítej R30 → ≈ 0,2–0,3 % | jednou (NVS) |
 | Nulování R | zkratované svorky (odpor kontaktů relé/patice ≈ 0,3–0,8 Ω) a otevřené svorky (svod) | před měřením |
+| Nulování 10 MΩ | otevřené svorky → vodivost svodu G₀ (vstup ADC, multiplexer, deska) | před měřením na rozsahu 10 MΩ |
 | LC | f₀ bez součástky a f₁ s připnutým C21 (1 nF) → C₀ a L₂ | před měřením C/L |
 | Rozptylová C | otevřené svorky → odečíst | před měřením C |
 | Zdroj proudu 24 V | přesný rezistor (např. 1 kΩ) v režimu 24 V → I_zdroj ≈ 5,7 mA | jednou |
 | U_DRV (buzení báze) | K_ISO3 rozepnuto → AIN3 změří BASE_DRV pro několik střid PWM | jednou / při startu |
+| Kontakty zátěže (ESR, R_i) | zkratované svorky, puls přes K_BAT1 → odpor zpětné cesty | před měřením ESR / R_i |
 
 ## 3. Měřicí postupy
+
+### Rychlost měření
+- Identifikace součástky (diodové testy, odhad rozsahu) běží při vysoké rychlosti ADS1220 (330–2000 SPS, turbo).
+- Jen zobrazená hodnota se převádí přesně na 20 SPS s potlačením 50/60 Hz.
+- Zbytečně nepřepínej relé (každé přepnutí ≈ 5 ms ustálení).
+- Cíl: < 1 s pro R/C/diodu, 1–2 s pro tranzistory.
 
 ### Odpor
 1. Vyber rozsah (S2–S5) tak, aby R_x ≈ R_ref.
@@ -36,16 +46,44 @@ Hardware je bezpečný jen tehdy, když firmware dodržuje tato pravidla. Názvy
 3. Vypočti R_x = R_ref · U / (2,5 − U) a odečti R_on a kontakty.
 4. Klasifikace E12 pracuje s intervalem ±3σ. Při překryvu se dvěma hodnotami vypiš obě.
 
+### Odpor 10–50 MΩ (kanál S1, R30)
+1. Nulování: otevřené svorky, změř U₀ → G₀ = (U_t − U₀) / (R30 · U₀), kde U_t = TEST_2V5 (≈ 2,5 V, ratiometricky).
+2. Měření: změř U_m → R_x = 1 / ((U_t − U_m) / (R30 · U_m) − G₀).
+3. Průměruj víc převodů na 20 SPS. Očekávaná přesnost ±2–3 %.
+4. Upozorni uživatele, že na výsledek má vliv čistota patice a desky (zbytky tavidla = svod).
+
 ### Kondenzátor
 - **Malé (pF – 100 nF):** LC metoda. Sepni S7 a změř kmitočet přes PCNT. C_x = C₀ · ((f₀/f_x)² − 1).
 - **Velké (10 nF – 10 mF):** nabíjení přes R_ref z 2,5 V. ADS1220 v režimu turbo (až 2000 SPS), proložení τ = RC. Elektrolyt plusem na T1.
 - **Vybití před dalším měřením:** pomalu přes K2 (dělič 110 kΩ), nebo řízeně přes K_BAT + zátěž (napětí ≤ 15 V).
 
+### ESR a kapacita velkých elektrolytů (≥ ~100 µF, do 100 mF)
+Plus na T1, minus na T2 (stejně jako u baterie).
+1. **Nabití na ≈ 0,5–2 V:**
+   - Přes cestu 2,5 V / 1 kΩ (S2). Nikdy nepřesáhne 2,5 V, je bezpečná pro každý kondenzátor.
+   - 24V zdroj proudu (≈ 5,7 mA, rychlejší) jen když je kondenzátor už rozpoznaný jako > 100 µF, a s hlídáním napětí: při 2 V cestu ihned rozpoj.
+   - U 100 mF trvá nabití ≈ 10–30 s.
+2. **Puls:** K_BAT1 sepnuto, proud nastavený PWM na hradle AO3400A, proud čti z AIN1 (1 mV/mA).
+3. **Vzorkuj napětí na 2000 SPS:** AIN0, pokud je napětí ≤ 2,4 V, jinak AIN2 přes dělič.
+4. **ESR** = skok napětí na hraně pulzu / I. Skok urči zpětnou extrapolací lineárního poklesu k okamžiku sepnutí. Odečti odpor zpětné cesty z nulování se zkratem.
+5. **Kapacita** = I · Δt / ΔU ze sklonu poklesu.
+6. Na konci vybij přes Q_LOAD a ověř < 0,2 V.
+- Očekávaná přesnost: ESR ±(2 % + 30 mΩ), kapacita 10–100 mF ±5 %.
+- Pod ~100 µF se ESR neměří (potřebovalo by AC měření na ~100 kHz).
+
+### Vloss
+1. Nabij kondenzátor na 2,5 V přes 1 kΩ (S2).
+2. Přepni multiplexer na otevřený kanál S6 nebo S8 (K_ISO je přepínací, takže dělič a vybíjení jsou odpojené).
+3. Sleduj pokles napětí na AIN0 několik milisekund. Vloss = pokles v % (stejná definice jako u LCR-T7).
+
 ### Cívka
-LC metoda: L_x je paralelně k L₂ (22 µH), L_x = L₂ · L_p / (L₂ − L_p). Přesnost klesá s poměrem L_x / L₂, proto nuluj těsně před měřením.
+- **Malé (0,5 µH – 10 mH):** LC metoda. L_x je paralelně k L₂ (22 µH), L_x = L₂ · L_p / (L₂ − L_p). Přesnost klesá s poměrem L_x / L₂, proto nuluj těsně před měřením.
+- **Velké (≳ 1–2 H):** skok 2,5 V přes 1 kΩ (S2), AIN0 na 2000 SPS.
+  - Prolož průběh časovou konstantou τ = L / (1 kΩ + R_L + R_on). R_L plyne z ustálené hodnoty.
+  - Přesnost ~±10 %. Rozsah 10 mH – 1 H je jen orientační.
 
 ### Dioda, LED, Zenerova dioda
-- **Do 2,4 V:** rozsah 1k nebo 10k, AIN0 = Vf. Anoda na T1.
+- **Do 2,4 V:** rozsah 1k nebo 10k, AIN0 = Vf. Anoda na T1 (K).
 - **Zener, modrá/bílá LED, 24 V:**
   1. Sepni K2.
   2. Zapni 24 V.
@@ -60,16 +98,23 @@ LC metoda: L_x je paralelně k L₂ (22 µH), L_x = L₂ · L_p / (L₂ − L_p)
 
 ### MOSFET
 - **Logic-level:** D-G-S = T1-T3-T2, rampa U_GS z PWM, prah při zvoleném I_D.
-- **U_GS(th) do ~20 V:** piny 5-6-7 = T1-T1-T2 (hradlo + drain na T1), režim 24 V, U_GS = AIN2 × 11 při ≈ 5,7 mA.
+- **U_GS(th) do ~20 V:** v patici hradlo + drain na K, source na A, režim 24 V, U_GS = AIN2 × 11 při ≈ 5,7 mA.
   - Tento režim spouštěj jen po výslovném výběru uživatelem a s obrázkem orientace.
   - Při špatném zasunutí by hradlo logic-level MOSFETu dostalo až 20 V.
+
+### IGBT
+- U_GE(th): hradlo + kolektor na K, emitor na A, režim 24 V, stejně jako U_GS(th) MOSFETu.
+- Diodu v pouzdře (anoda na emitoru) změř diodovým testem.
+- IGBT od MOSFETu firmware spolehlivě nerozliší (T3 neumí budit 10–15 V). Typ vybírá uživatel, jinak vypiš „MOSFET/IGBT“.
 
 ### Tyristor / triak (citlivé typy)
 Anoda (MT2) na T1, katoda (MT1) na T2, hradlo na T3, režim 24 V:
 1. Bez hradla musí blokovat (T1 ≈ 20 V).
-2. Puls na hradlo (BASE_DRV) → T1 klesne na ~1 V.
+2. Puls na hradlo (BASE_DRV, max ≈ 2,4 mA) → T1 klesne na ~1 V.
 3. Hradlo vypnout: pokud zůstane sepnutý, přidržení je v pořádku.
 4. Vypnout přes K2.
+- Triak: stejně, hradlo kladné (jen kvadrant I).
+- Běžné a výkonové typy (BT136/137/139, BTA16, BT151) potřebují 15–50 mA a nepodporují se.
 
 ### Baterie
 1. **Napětí naprázdno (OCV):**
@@ -84,3 +129,13 @@ Anoda (MT2) na T1, katoda (MT1) na T2, hradlo na T3, režim 24 V:
    - Test 2–5 s (OCV → zátěž → zotavení).
    - Stav nabití (SoC) podle tabulky OCV pro danou chemii, zdraví článku podle R_i.
    - Odhad: typická kapacita × SoC × zdraví (±20–30 %).
+
+## 4. Ovládání
+
+| Prvek | Chování |
+|---|---|
+| SW1 | vypínač (EN LDO). Nabíjení funguje i vypnuté, klidový odběr ≈ 20–50 µA (děliče). |
+| SW2 = BTN1 (IO0) | uživatelské tlačítko, aktivní v L, umí probudit z RTC spánku. S RESET = režim nahrávání. |
+| SW4 = BTN2 (IO46) | uživatelské tlačítko, aktivní v H (pull-down 100 kΩ). Strapping pin: při resetu nedržet spolu s BOOT. |
+| SW3 | RESET (EN), firmware ho nečte. |
+| LED1 (IO45) | stav, varování při napětí na svorkách. |

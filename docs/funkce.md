@@ -1,6 +1,8 @@
 # Funkce a specifikace
 
-Bateriově napájený tester součástek na **ESP32-S3-WROOM-1-N8**. Návrh je v EasyEDA Standard (projekt `maturitni_projekt`). Popis zapojení je v [hardware.md](hardware.md), pravidla pro firmware v [firmware.md](firmware.md).
+Bateriově napájený tester součástek na **ESP32-S3-WROOM-1-N8**. Návrh je v EasyEDA Standard (projekt `maturitni_projekt`). Popis zapojení je v [hardware.md](hardware.md), pravidla pro firmware v [firmware.md](firmware.md), srovnání s LCR-T7 a podobnými testery v [porovnani.md](porovnani.md) a historie změn návrhu v [historie-navrhu.md](historie-navrhu.md).
+
+Funkce označené **(FW)** nepotřebují žádný hardware navíc, jen firmware. Postup je popsaný v [firmware.md](firmware.md).
 
 ---
 
@@ -18,13 +20,17 @@ Bateriově napájený tester součástek na **ESP32-S3-WROOM-1-N8**. Návrh je v
 
 ### 1.2 Měření odporu
 - [x] Multiplexer **TMUX1108** přepíná referenční rezistory **1 kΩ / 10 kΩ / 100 kΩ / 1 MΩ (0,1 %, 25 ppm/°C)**.
+- [x] **10 MΩ (1 %)** na kanálu S1 pro rozsah **10–50 MΩ**. Před měřením se nuluje s otevřenými svorkami (svod desky a vstup ADC). Rezistor se jednou zkalibruje proti 1 MΩ 0,1 % (FW).
 - [x] Hodnoty pod 100 Ω se měří na rozsahu 1 kΩ. Odpor kontaktů relé a patice se odečte nulováním se zkratovanými svorkami.
 
-### 1.3 L/C měření
+### 1.3 Kondenzátory a cívky
 - [x] Oscilátor typu AADE s komparátorem **TLV3201**, rezonanční obvod 22 µH + 1 nF C0G (≈ 1,07 MHz). Kmitočet měří čítač (PCNT) ESP32.
 - [x] Kalibrační kondenzátor 1 nF (1 %, C0G) se připíná tranzistorem (IO38).
 - [x] Měřená součástka se připojí paralelně k obvodu přes kanál S7 multiplexeru.
-- [x] Velké kondenzátory (elektrolyty) se měří časovou konstantou nabíjení přes referenční rezistor (firmware).
+- [x] Velké kondenzátory (elektrolyty) se měří časovou konstantou nabíjení přes referenční rezistor (FW).
+- [x] **ESR elektrolytů od ~100 µF a kapacita 10–100 mF** pulzní metodou přes zátěž baterie (K_BAT1, AO3400A, R_sense 1 Ω), plus na T1 (FW).
+- [x] **Vloss** (ztráta napětí po nabití) u všech kondenzátorů: nabít, odpojit multiplexer, sledovat pokles (FW).
+- [x] **Velké cívky (≳ 1–2 H)** z časové konstanty RL přes rezistor 1 kΩ, ADS1220 na 2000 SPS (FW).
 
 ### 1.4 24V modul (Zenerovy diody, LED, tyristory, U_GS(th))
 - [x] Step-up **MT3608** → 24 V (zapíná ho IO37).
@@ -34,8 +40,10 @@ Bateriově napájený tester součástek na **ESP32-S3-WROOM-1-N8**. Návrh je v
 
 ### 1.5 Polovodiče a 3. svorka
 - [x] Buzení báze/hradla: PWM (IO35) → RC 10 kΩ / 1 µF → sledovač OPA2333 (polovina B) → **R_B = 1 kΩ (0,1 %)** → T3. Vstup AIN3 měří napětí přímo na bázi/hradle.
-- [x] Proud báze až ≈ 2,5 mA (stačí i pro citlivé triaky). Napětí hradla 0–3,3 V.
-- [x] V patici jsou piny **5-6-7 = T1-T1-T2**: hradlo + kolektor MOSFETu na T1 → měření U_GS(th) až do ~20 V v režimu 24 V.
+- [x] Proud báze/hradla až ≈ 2,4 mA (stačí pro citlivé tyristory a triaky). Napětí hradla 0–3,3 V.
+- [x] Patice ZIF-14 v rozložení jako **LCR-T7**: horní řada `1 2 3 1 2 3 2`, dolní řada `K K A 1 2 3 3` (K = T1, A = T2).
+- [x] **U_GS(th) MOSFETu až do ~20 V:** hradlo + drain na K, source na A, režim 24 V.
+- [x] **IGBT:** U_GE(th) stejně jako u MOSFETu (G + C na K, E na A) a dioda v pouzdře (FW). IGBT od MOSFETu firmware spolehlivě nerozliší, typ volí uživatel.
 
 ### 1.6 Tester baterií
 - [x] Pulzní zátěž: relé K_BAT1 → MOSFET **AO3400A** (hradlo z PWM IO36 přes RC) → **R_sense 1 Ω** → AIN1.
@@ -49,13 +57,15 @@ Bateriově napájený tester součástek na **ESP32-S3-WROOM-1-N8**. Návrh je v
 - [x] V klidu je na svorce jen **snímací dělič**: PTC B59907A0120A062 → 5 × 100 kΩ → 3 × 1 kΩ (1 : 168, 400 V → 2,38 V). Za ním je 2 × 4,7 kΩ, 10 nF a svorková dioda BAT54S → ADC ESP32.
 - [x] **Vybíjení** 6 × 100 kΩ (600 kΩ) na každé svorce.
 - [x] Firmware připne měřicí jádro až když jsou všechny svorky ≤ 3 V (baterie ≤ 15 V).
+- [x] **Šroubovací svorkovnice J3** (3 × 5 mm, 250 V) pro měřicí hroty, paralelně k T1/T2/T3. Patice ZIF snese jen 50 V, a protože je paralelně, vidí stejné napětí.
 
 ### 1.8 Napájení, rozhraní, signalizace
 - [x] Li-Pol 1S (JST-PH), nabíječka **TP4056** (400 mA) přes **USB-C**, LDO **AP2112K-3.3**, vypínač na EN.
+- [x] Vypínač a konektor článku míří ven z desky (krabička z 3D tiskárny).
 - [x] Měření napětí baterie (IO6) a detekce USB (IO8, analogově).
 - [x] Nativní USB ESP32 (programování, data do PC).
 - [x] Univerzální konektor displeje 1×8 (SPI TFT ST7735/ST7789 nebo I²C OLED).
-- [x] Stavová LED (IO45), tlačítka BOOT a RESET.
+- [x] Stavová LED (IO45), tlačítko RESET a dvě uživatelská tlačítka u svorek: **BTN1** (IO0, zároveň BOOT) a **BTN2** (IO46).
 - [x] Pull-up 10 kΩ na `ADC_CS` (SPI se při bootu nerozjede).
 
 ---
@@ -69,21 +79,29 @@ Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný
 | Rezistory | 100 Ω – 1 MΩ | ±0,1–0,2 % |
 | | 10 – 100 Ω | ±0,3–0,5 % |
 | | 1 – 10 Ω, 1 – 10 MΩ | ±1–3 % |
+| | 10 – 50 MΩ | ±2–3 % |
 | Kondenzátory (LC) | ~1 pF – 100 nF | ±(1 % + 0,5 pF) |
 | Kondenzátory (nabíjení RC) | ~10 nF – 10 mF | ±2–5 % |
+| | 10 – 100 mF (pulzní metoda, FW) | ±5 %, pomalé (≈ 10–30 s) |
+| ESR kondenzátorů (FW) | elektrolyty od ~100 µF, plus na T1 | ±(2 % + 30 mΩ) |
+| Vloss (FW) | všechny kondenzátory | jako LCR-T7 |
 | Cívky | 0,5 µH – 1 mH | ±2–5 % |
 | | 1 – 10 mH | ~±10 % |
+| | ≳ 1–2 H (časová konstanta RL, FW) | ~±10 % |
 | Diody, červené/žluté/zelené LED | Vf do 2,4 V (0,2–2 mA) | ±1 mV |
 | Zenerovy diody, modré/bílé LED | 1 – 20 V při ≈ 5,7 mA | ±0,1–0,2 % |
 | Bipolární tranzistory | hFE při I_C 0,1–2,5 mA, U_CE ≤ 2,5 V | ±2–5 % |
-| MOSFET N/P | typ, substrátová dioda, spínání, U_GS(th) do ~20 V | ±5 mV |
+| MOSFET N/P | typ, substrátová dioda, spínání, U_GS(th) do ~20 V | ±5 mV / ±0,2 % |
+| IGBT (FW) | U_GE(th) do ~20 V, dioda v pouzdře | ±0,2 % |
 | JFET | I_DSS | ±1 % |
-| Citlivé tyristory a triaky | spouštění + přidržení při ≈ 5,7 mA | dobrý / vadný, typ |
+| Citlivé tyristory a triaky | spouštění (hradlo ≈ 2,4 mA) + přidržení při ≈ 5,7 mA | dobrý / vadný, typ |
 | Baterie | napětí 0,5–15 V | ±0,05–0,1 % |
 | | vnitřní odpor | ±(2 % + 30 mΩ) |
 | | orientační kapacita (test 2–5 s) | ±20–30 % |
 | Stejnosměrné napětí na svorkách | do 15 V | ±0,1 % |
 | | 15–400 V DC, síť | jen hrubě, varování |
+
+**Rychlost (FW):** rychlá identifikace při vysoké rychlosti ADS1220, přesný převod (20 SPS) jen pro zobrazenou hodnotu. Cíl: < 1 s pro R/C/diodu, 1–2 s pro tranzistory.
 
 **Klasifikace do řady E12:**
 - Interval hodnoty se počítá s kombinovanou nejistotou σ = √(σ_náh² + σ_sys²), k = 3. Nepoužívá se „nejbližší hodnota“.
@@ -103,22 +121,28 @@ Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný
 | Elektronická zátěž s OPA2333 (CC) | Polovina B zesilovače budí bázi. Pro vnitřní odpor stačí změřený proud (R = ΔU/ΔI), konstantní proud není nutný. |
 | Plný test kapacity, NTC | 500 mA trvale = ~1,6 W v pouzdře SOT-23. Relé by vybila vlastní článek testeru dřív, než test doběhne. Zůstává orientační test 2–5 s. |
 | R_DS(on) výkonových MOSFETů, miliohmy | Měřicí proud ≤ 2,5 mA a kontakty kolísají ±10–20 mΩ, chyba by byla větší než měřená hodnota. Chtělo by to Kelvinovy svorky a proud v ampérech. |
-| Běžné/výkonové tyristory a triaky | Potřebují 15–50 mA na hradle i pro přidržení, deska dá ≈ 5,7 mA (anoda) a ≈ 2,5 mA (hradlo). |
-| Krystaly, ESR kondenzátorů | Vyžadují vlastní oscilátor nebo AC měření na ~100 kHz. |
+| Běžné/výkonové tyristory a triaky | Potřebují 15–50 mA na hradle i pro přidržení, deska dá ≈ 5,7 mA (anoda) a ≈ 2,4 mA (hradlo). Hradlo omezuje napájení OPA2333 3,3 V a R_B3 1 kΩ. Změna R_B3 na 470 Ω by dala jen ≈ 4 mA a zhoršila by rozlišení proudu báze ≈ 2×, proto se nedělá. |
+| ESR kondenzátorů pod ~100 µF, krystaly | Vyžadují AC měření na ~100 kHz nebo vlastní oscilátor. |
+| Cívky 10 mH – 1 H | LC oscilátor je pro ně na hraně a časová konstanta RL je na ADS1220 příliš krátká. Jen orientačně. |
+| Kmitočtoměr | Vstup komparátoru je na referenčním obvodu 22 µH, který vnější signál zkratuje, a nezbývá volný vstup ani GPIO. Chtělo by to další hardware. |
+| IR dekodér, generátor signálu | Nezbývá volné GPIO (IO46 je BTN2). |
 
 ---
 
 ## 4. Co zbývá (roadmapa)
 
 ### Hardware
-- [ ] Vedení spojů na DPS + DRC. Poznámky k layoutu jsou v [vyroba.md](vyroba.md).
-- [ ] Montážní otvory, potisk rolí svorek u patice.
+- [x] Vedení spojů na DPS + DRC (podrobnosti v [vyroba.md](vyroba.md) a [historie-navrhu.md](historie-navrhu.md)).
+- [x] Montážní otvory (4 × M3), potisk rolí svorek u patice.
+- [ ] Krabička (3D tisk): otvor pro vypínač a konektor článku, svorkovnice J3, tlačítka, popis patice na víku, varování „J3 max 250 V, ZIF max 50 V“.
 - [ ] Objednání (JLCPCB), osazení ručně pájených dílů, oživení.
 
 ### Firmware
-- [ ] Ovladače: ADS1220 (SPI), TMUX1108, relé, PCNT, PWM, displej.
+- [ ] Ovladače: ADS1220 (SPI), TMUX1108, relé, PCNT, PWM, displej, tlačítka.
 - [ ] Bezpečnostní předtest svorek a řízení relé podle [firmware.md](firmware.md).
-- [ ] Kalibrace (rozsahy, LC, proud 24V zdroje) a nulování.
-- [ ] Měřicí režimy: R, C, L, dioda, tranzistor, MOSFET, tyristor/triak, baterie, napětí.
+- [ ] Kalibrace (rozsahy včetně 10 MΩ, LC, proud 24V zdroje) a nulování.
+- [ ] Měřicí režimy: R, C, L, dioda, tranzistor, MOSFET, IGBT, tyristor/triak, baterie, napětí.
+- [ ] ESR, Vloss, velké kondenzátory a velké cívky.
+- [ ] Rychlý režim (identifikace) + přesný převod.
 - [ ] Klasifikace E12 s tolerancemi a barevné pruhy.
 - [ ] Web rozhraní (Wi-Fi zapnuté až po měření).

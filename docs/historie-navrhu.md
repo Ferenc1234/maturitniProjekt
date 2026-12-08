@@ -1,0 +1,149 @@
+# Historie změn návrhu (EasyEDA Standard, projekt `maturitni_projekt`)
+
+Záloha stavu před opravami: projekt `maturitni_projekt záloha`. Aktuální rozsahy a přesnost jsou v [funkce.md](funkce.md), kontrola vyrobitelnosti v [vyroba.md](vyroba.md).
+
+## 9. kolo (6. 12. 2026) – rozsah 10 MΩ a funkce jen ve firmwaru
+
+Schéma i DPS uložené, „Update PCB“ proveden, 162 součástek.
+- Dialog „Update PCB“ hlásil i „nahradit D2 / Q_LOAD1 / U4“. Příčina: schéma a DPS odkazují na různé kopie stejného footprintu v knihovně. Před i po kontrole: stejný díl LCSC, stejné polohy plošek i sítě, nic se nepohnulo.
+
+**Hardware: referenční rezistor 10 MΩ**
+- R30 = 10 MΩ 1 % 0603, UNI-ROYAL 0603WAF1005T5E (C7250, základní díl JLC → bez poplatku).
+- Zapojení TEST_2V5 → R30 → TMUX1108 **S1 (pin 4)**, síť REF_10M (návěští na listu 3).
+- Místo plánovaného S6 je použit S1, protože strana S6 u U7 je ve schématu obklopená vodiči +3V3/GND/LC_NODE. Elektricky je to stejné. S6 a S8 zůstávají volné (otevřené kanály).
+- Mapa kanálů multiplexeru je v [hardware.md](hardware.md). Adresa 000 už není „nic“.
+
+**DPS**
+- R30 na (61,26; 53,75) mm, 0°, horní strana, pod R4/R5 (ploška 1 TEST_2V5 vlevo, ploška 2 REF_10M vpravo).
+- REF_10M: spoj 0,2 mm na horní vrstvě k U7 pin 4, ≈ 7,4 mm.
+- TEST_2V5: spoj 1,4 mm na horní vrstvě k existujícímu prokovu TEST_2V5 na (60,50; 52,38).
+- Popisek „R30“ svisle pod součástkou, mezi popisky R_ISO_PD2 a L2.
+- Ověřeno: DRC 144 (stejná přijatá hlášení, žádné se netýká R30 ani nových spojů); všech 99 zemních plošek v jedné síti; nové spoje mají mezeru ≥ 0,15 mm (nejtěsněji +0,04 mm k zemnímu prokovu).
+
+**Funkce jen ve firmwaru** (ESR, kondenzátory 10–100 mF, Vloss, cívky od ~1–2 H, IGBT, rychlý režim): postupy a bezpečnostní pravidla v [firmware.md](firmware.md).
+
+**„Možná“ – neprovedeno**
+- Kmitočtoměr (T1 → TLV3201 → PCNT) nejde bez nového hardwaru:
+  - vstup komparátoru je na referenčním obvodu: L2 22 µH z LC_NODE na GND zkratuje každý vnější signál pod MHz,
+  - OSC_N je střídavě uzemněný kondenzátorem C18,
+  - není volné GPIO ani vstup ADC pro samostatný vstupní obvod.
+- Buzení hradla tyristoru jako u T7 (6–10 mA):
+  - Dnes dostane hradlo ≈ 2,4 mA: (3,3 V − U_GK) / R_B3 1 kΩ.
+  - Sledovač s NPN nepomůže: ztratí 0,7 V z 3,3 V a neumí odebírat proud pro bázi PNP.
+  - Jediná levná změna je R_B3 1 kΩ → 470 Ω: ≈ 4 mA (OPA2333 má limit ≈ 5 mA a jeho výstup při tom proudu klesá). Rozlišení proudu báze by se ale zhoršilo ≈ 2× (≈ 20 → 40 nA), což odporuje požadavku „bez ztráty přesnosti“. Nejspíš +3 USD (nový rozšířený díl 0,1 %).
+  - Skutečných 10 mA by chtělo tranzistor spínaný z GPIO → rozšiřovač I/O.
+
+## 8. kolo (6. 12. 2026) – svorky jako T7, svorkovnice pro hroty, ovládání na okraji
+
+Schéma i DPS uložené, „Update PCB“ proveden, 161 součástek.
+
+**Schéma**
+- Patice ZIF-14 J2 přečíslovaná podle testeru T7 (K = T1, A = T2):
+
+  | Řada (zleva doprava na desce) | Piny | Svorky |
+  |---|---|---|
+  | Horní | 7 6 5 4 3 2 1 | 1 2 3 1 2 3 2 |
+  | Dolní | 8 9 10 11 12 13 14 | K K A 1 2 3 3 |
+
+  - U_th MOSFETu: G+D na K, S na A.
+- Přidána J3: KF301-5.0-3P (C474882, 250 V, 5 mm), pájí se ručně, paralelně k TERM_1/2/3.
+  - J3 je pro měřicí hroty a vysoké napětí. Patice ZIF snese jen 50 V a protože je paralelně, vidí stejné napětí.
+- Druhé uživatelské tlačítko: SW4 (stejné TS-1187A jako SW2) z IO46 (U8 pin 16, síť BTN2) na +3V3, pull-down R_BTN2 100k (kopie R27).
+  - Firmware: aktivní v H.
+  - IO46 je strapping pin. Při resetu nedržet BTN2 spolu s BOOT.
+
+**DPS**
+- SW1 (posuvný vypínač) otočen o 180°. Páčka přesahuje horní okraj asi o 1 mm, ovládá se otvorem ve stěně krabičky. Montážní plošky jsou 0,4 mm od okraje.
+- Konektor článku BAT (JST-PH) otočen o 180°, otvor pro zástrčku míří k hornímu okraji a článek leží mimo desku.
+- J3 na levém okraji (piny x = 4,3 mm, y = 80,7 / 85,7 / 90,7 = T1 / T2 / T3). Vodiče vedou ven (zkontrolováno ve 3D).
+- Výřez polygonu ve vysokonapěťové zóně (obě vrstvy) prodloužen k levému okraji: (12,5; 32,5) – (44,2; 32,5) – (44,2; 99,8) – (−0,5; 99,8) – (−0,5; 77,6) – (12,5; 77,6). Zemní prošívací prokovy v něm odstraněny.
+- SW2 (BTN1 = BOOT/IO0) a SW4 (BTN2 = IO46) u dolního okraje vedle svorek (x = 71 / 80 mm, y = 94,5 mm). R_BTN2 na (86; 94,5). SW3 RESET zůstává nahoře.
+- Rozvod vysokého napětí:
+  - Všechny spoje svorek 0,6 mm, prokovy svorek 1,2 / 0,6 mm.
+  - Mezi řadami patice: sběrnice T1 na horní vrstvě (y = 90,3), T2 na spodní vrstvě (y = 91,7).
+  - T3 na horní vrstvě: nad paticí (y = 84), svisle (x = 24,08) a pod paticí (y = 98) k J3.
+  - Napájení: T1 z kmene x = 37,3 (prokov 37,3/83 a spodní spoj y = 83); T2 z K_ISO2 (spodní x = 30, prokov 30/79,5, horní do pinu 1); T3 z K_ISO3 (spodní x = 21,54, prokov 21,54/80).
+- Přetrasováno vlastním bludišťovým routerem:
+  - BOOT vede po horní vrstvě podél pravého okraje.
+  - BTN2 opouští U8 pin 16 přes prokov.
+  - Vývody ADC_3, ADC_CS a BASE_DRV pod U8 předělány.
+  - PWM_1, +3V3, VBAT, PWR_EN a VBUS_5V obejdou SW1/BAT.
+  - Nové zemní prokovy u SW2, R_BTN2, BAT a J_DISP; zemní propojka pro C5/C6.
+- Potisk:
+  - J3: „T1 / T2 / T3“.
+  - Popis sloupců patice: „1 2 3 1 2 3 2 horni“ a „K K A 1 2 3 3 dolni“.
+  - „BTN1 IO0“, „BTN2 IO46“, „PWR“ a „+“ u pinu 1 JST.
+- Úklid označení součástek (po 8. kole):
+  - Všech 161 označení přemístěno skriptem, cesty textu přepočítané a zkontrolované proti uloženým datům.
+  - 159 viditelných, žádné se nepřekrývají: žádný text přes jiný text ani plošku, žádný přes tělo nebo obrys jiné součástky. Každé je u své součástky.
+  - 2 skryté, protože vedle nich není volné místo: C_ADC_1 (stejná poloha jako C_ADC_2/3) a RPD_1 (mezi R_GATE1 a C_PWM1).
+  - Text 1,09 mm (font 4,5), tah 0,15 mm, mezi sousedními popisky na řádku aspoň 1 mm.
+
+**Ověřeno**
+- Všechny signálové sítě propojené na 100 %, žádné visící spoje.
+- GND: všech 99 plošek tvoří s polygony jednu síť.
+- Izolační vzdálenost HV/HVC ↔ nízké napětí ≥ 2,0 / 1,0 mm. Jediná výjimka: TERM_1 ↔ nezapojený vývod 3 relé K_BAT1, 1,74 mm (už dříve).
+- DRC v EasyEDA: 144, všechna přijatelného druhu (7 navíc oproti 7. kolu jsou pahýly TERM↔TERM v rozteči patice 1,44 / 1,94 mm).
+- Žádný vrták prokovu < 0,3 mm. Měď ↔ okraj ≥ 0,40 mm.
+
+## 7. kolo (4.–6. 12. 2026) – rozmístění a vedení spojů DPS
+
+Deska: 2 vrstvy, 100 × 100 mm, 1,6 mm. Všechny signálové sítě propojené na 100 %, všech 98 (tehdy) zemních plošek v jedné síti s oběma polygony.
+- Zóny, třídy sítí a izolační vzdálenosti: viz [hardware.md](hardware.md), kapitola Rozložení DPS.
+- Vysokonapěťové spoje vedené ručně, dlouhé úseky svorek na spodní vrstvě. Přívod TERM ke K_ISO/K_BAT posunut ≥ 1,5 mm od uzlu rozpojeného kontaktu KISO_M.
+- Ostatní sítě vedené vlastním bludišťovým routerem s přetrasováním, převážně na horní vrstvě, aby spodní vrstva byla skoro souvislá zem.
+- Zemní polygony na obou vrstvách s mezerou 0,2 mm, polygon respektuje třídy (HV ≥ 2,0 mm, HVC ≥ 1,0 mm, ověřeno). Prošívací prokovy po ≈ 4 mm, každá zemní ploška má vlastní prokov nebo napojení na polygon. Středová ploška U8: 9 dílčích plošek propojených diagonálními spoji.
+- Ověřeno skriptem: v HV zóně není nízkonapěťová měď; HV ↔ nízké napětí ≥ 2,07 mm, HVC ↔ nízké napětí ≥ 1,07 mm (mimo plošky téže součástky).
+- Opraveno při trasování: VBUS/USB procházely neprokovenými kolíky USB-C (VBUS teď obchází konektor); VBAT/PWR_EN se dotýkaly kolíků SW1.
+- Úpravy pro JLC: z instance footprintu U8 odstraněno 12 nezapojených prokovů 0,25/0,4 mm (příplatek za malé prokovy); odstraněn duplicitní zemní prokov (dva překrývající se otvory na 65,9/40,3 mm).
+
+## 6. kolo (4. 12. 2026) – tyristory/triaky, U_GS(th) do 20 V
+
+158 součástek, 130 sítí, ověřeno po opětovném načtení.
+
+| Změna | Detail | Proč |
+|---|---|---|
+| R18 620 Ω 0603 → **220 Ω 0805** (C17557, základní) | Zdroj proudu ≈ 1,25 V / 220 Ω + I_ADJ ≈ **5,7 mA** (dříve 2 mA). | Citlivé tyristory sepnou a udrží se (I_H/I_L ≤ ~5 mA). Zener při ≈ 5 mA = I_ZT z datasheetu BZX55/79. LM317L je nad minimálním zatížením (≈ 3,5–5 mA). LM317L ≤ 0,13 W, součástka ≤ 0,11 W. |
+| R_B3 10k → **1k 0,1 %** (C110774, už v BOM jako R2) | Buzení hradla/báze až ≈ 2,5 mA (OPA2333 ≤ 5 mA). | Spustí citlivé triaky (např. Z0103). hFE zůstává ±2–5 % (rozlišení I_B ≈ 20 nA po kalibraci BASE_DRV); přesnost ztratí jen Darlingtony s I_B < 1 µA. |
+| Patice **J2 pin 6 → TERM_1** | Piny 5-6-7 = T1-T1-T2 (v 8. kole nahrazeno rozložením T7, pár pro U_th je teď K/A v dolní řadě). | Pozice pro U_th MOSFETu až do ≈ 20 V. |
+
+- Cena: +1 druh základního dílu (C17557), žádný nový rozšířený.
+- Přijaté riziko: logic-level MOSFET špatně zasunutý do pozice pro U_th může dostat na hradlo až ≈ 20 V. Firmware má nejdřív ukázat obrázek orientace a 24 V zapnout jen ve výslovně zvoleném režimu „U_th MOSFETu“.
+
+## 5. kolo (4. 12. 2026) – drobné opravy, stavová LED
+- VBUS_DET → IO8 (analogově), EN_BOOST → IO37.
+- C8 → 1 µF (C28323).
+- LED1 C84256 + R_LED 1k C17513 na IO45.
+- Zbylá návěští přejmenována (MSR_LO_2 / MEASURE_LOW / MSR_HI_2 → GND, MSR_LO_1 → MEASURE_HIGH), bez změny zapojení.
+- Volné GPIO zůstalo jen IO46 (v 8. kole použité pro BTN2).
+
+## 4. kolo (4. 12. 2026) – celková kontrola
+- Opravené footprinty: 2N7002K ×6 SOT-363 → SOT-23; 1N4148W ×5 → oficiální footprint (katoda = ploška 2 = VBAT); R_SENSE1 2512 → 1206. Příčina: zastaralá vazba `pdatastrid`.
+- Ověřeno: schéma ↔ DPS, všechny footprinty proti oficiálním z LCSC, zapojení vývodů IO, plošky a polarita cívek HFD3.
+- Firmware: záporné napětí na svorce se čte jako 0 V; svorka > 0,2 V = aktivní zdroj, nikdy nespínat K_ISO; režim baterie jen s plusem na T1; konzole přes USB-CDC; kalibrace R_on multiplexeru a kontaktů.
+- Záměrně vynechané funkce z repozitáře (rozsah 100 Ω, Kelvin, automatické vývody, vybíjení 100 Ω / 2 W, CC zátěž, plný test kapacity / NTC): důvody v [funkce.md](funkce.md).
+
+## 3. kolo (3.–4. 12. 2026) – snížení ceny pro JLCPCB Economic
+- Řada záměn za základní/preferované díly; relé HFD3/3-SR; OPA2333AIDR; R8 0,1 %; přidán C22.
+- Ručně pájené / neosazované u JLC: U8 ESP32-S3, PTC_1–3, patice J2, (od 8. kola) svorkovnice J3.
+- Cena (5 DPS, 2 osazené, bez dopravy a DPH): ≈ 108 USD; ≈ 98 USD, když se ručně pájí i JST, SW1 a J_DISP. 8. a 9. kolo nepřidaly žádný rozšířený díl.
+
+## 1.–2. kolo (2.–3. 12. 2026)
+- 7 listů schématu.
+- Baterie T1+ / T2−.
+- Cívky relé z VBAT.
+- Nový LC oscilátor (referenční obvod, kanál S7).
+- MT3608 místo MT3608L.
+- Vysokonapěťová relé s oběma póly v sérii.
+- Patice ZIF-14.
+- Buzení třetí svorky T3.
+- Univerzální konektor displeje.
+- USB-C.
+
+## Zbývá
+- Krabička: otvor pro páčku SW1, otvor pro JST u horního okraje, vstup vodičů do J3 na levém okraji, hmatníky SW2/SW4, popis patice ZIF na víku.
+- Varování u vysokonapěťové zóny a na víku („J3 max 250 V, ZIF max 50 V“).
+- Ochranný lak na vysokonapěťovou zónu, nylonové šrouby a sloupky.
+- Součástky u okraje: potvrdit při kontrole JLC; zkontrolovat K_BAT1 (0,4 mm od dolního okraje) vůči krabičce.
+- Před objednáním znovu ověřit sklad JLC: relé C5829646, TLV3201 C133590, cívka C168038, svorkovnice C474882.
+- Rozhodnout o buzení hradla tyristorů (R_B3 → 470 Ω) – zatím neprovedeno, viz 9. kolo.

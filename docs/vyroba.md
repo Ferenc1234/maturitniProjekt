@@ -3,7 +3,8 @@
 ## Parametry DPS
 - 100 × 100 mm, 2 vrstvy, 1,6 mm, součástky **jen na horní straně**.
 - Osazení: **JLCPCB Economic PCBA** (jednostranné SMD).
-- Kromě patice ZIF je všechno SMD.
+- Kromě patice ZIF a šroubovací svorkovnice je všechno SMD.
+- 162 součástek, 4 montážní otvory M3 (Ø 3,2 mm, neprokovené) v rozích.
 
 ## Co osadí JLCPCB a co se pájí ručně
 
@@ -12,9 +13,10 @@
 | U8 ESP32-S3-WROOM-1-N8 | moduly ESP32 vyžadují dražší Standard PCBA | LCSC, TME, GM |
 | PTC_1–3 B59907A0120A062 | JLC je nemá skladem | Farnell |
 | J2 ZIF-14 CONNFLY DS1044-140G | vývodová (THT) | TME |
+| J3 svorkovnice KF301-5.0-3P (C474882) | vývodová (THT) | LCSC, TME, GM |
 | *volitelně* BAT (JST-PH), SW1 (MSK12C02), J_DISP | ušetří 3 × 3,07 USD za výměnu podavačů | TME, GM |
 
-**ESP32 ručně:** ve středu modulu je zemnicí plocha. Na DPS pod ní dejte prokovy, aby se dala propájet ze spodní strany, nebo použijte horkovzdušnou stanici.
+**ESP32 ručně:** ve středu modulu je zemnicí plocha. Na DPS pod ní jsou prokovy, aby se dala propájet ze spodní strany, nebo použijte horkovzdušnou stanici.
 
 ## Odhad ceny (5 DPS, 2 osazené, prosinec 2026, bez dopravy a DPH)
 
@@ -22,27 +24,59 @@
 |---|---|
 | DPS 5 ks | ≈ 2 |
 | Setup + šablona | 9,71 |
-| Pájecí body (~2 × 435 × 0,0016) | ≈ 1,4 |
+| Pájecí body (~2 × 440 × 0,0016) | ≈ 1,4 |
 | Výměna podavačů za rozšířené díly (19 × 3,07) | 58,33 |
 | Součástky pro 2 desky | ≈ 37 |
 | **Celkem** | **≈ 108** (≈ 98 s volitelnými ručními díly) |
 
-K tomu doprava (≈ 10–20 USD), 21 % DPH a ručně pájené díly (2 × ESP32, 6 × PTC, 2 × ZIF).
+K tomu doprava (≈ 10–20 USD), 21 % DPH a ručně pájené díly (2 × ESP32, 6 × PTC, 2 × ZIF, 2 × svorkovnice J3).
 
-Před objednáním ověřte sklad u JLC hlavně u těchto dílů: relé C5829646, TLV3201 C133590, cívka C168038.
+Druhé tlačítko SW4, R_BTN2 a R30 (10 MΩ, základní díl) nepřidávají žádný nový rozšířený díl, cena se nemění.
 
-## Poznámky k návrhu DPS (před vedením spojů)
-- **Izolační vzdálenosti:**
-  - Sítě TERM_1/2/3 (svorky) držte ≥ 2,5 mm od nízkonapěťových sítí, kde to jde s frézovanou drážkou.
-  - Řetězec 5 × 100 kΩ držte daleko od ostatních spojů.
-- **Patice:**
-  - Piny 1-2 a 6-7 sousedí T1/T2 s mezerou ~0,8 mm, proto vysokonapěťové díly dávejte do pinů 8/10.
-  - Zvažte ochranný lak.
-  - Kolem J2 nechte volné místo na tělo patice a páčku (≈ 15 × 40 mm).
-- **ESP32:** anténa na okraji desky, pod ní žádná měď.
-- **Teplo:** měď kolem TP4056 (≈ 0,5 W při nabíjení) a kolem drainu Q_LOAD1 (≈ 1 cm²).
-- **Zem:** proud zátěže přes R_SENSE vracejte mimo zem ADS1220/REF5025.
-- **Montážní otvory a potisk:**
-  - Montážní otvory zatím chybí.
-  - Potisk u patice: „T1 = C/D/A/+, T2 = E/S/K/−, T3 = B/G“, „5-6-7: U_GS(th) (G+D | S)“.
-- **Článek:** Li-Pol s ochranným obvodem. Zkontrolujte polaritu JST (pin 1 = +).
+Před objednáním ověřte sklad u JLC hlavně u těchto dílů: relé C5829646, TLV3201 C133590, cívka C168038, svorkovnice C474882.
+
+## Stav DPS (prosinec 2026)
+
+Rozmístění i vedení spojů je hotové. Všechny signálové sítě jsou propojené na 100 %, všech 99 zemních plošek tvoří s polygony jednu síť.
+
+**Zóny a izolace:**
+- Vysokonapěťová zóna vlevo (ochranné buňky, J2, J3) je bez zemního polygonu. Relé tvoří hranici, kontakty míří do zóny.
+- Sítě HV (svorky) mají ≥ 2,0 mm a HVC (dělič, vybíjení) ≥ 1,0 mm od nízkonapěťové mědi. Ověřeno skriptem.
+- Jediná výjimka: TERM_1 ↔ nezapojený vývod 3 relé K_BAT1, 1,74 mm (uvnitř stejného relé).
+
+**DRC v EasyEDA: 144 hlášení, všechna přijatelná:**
+- rozteč vývodů uvnitř jedné součástky (patice ZIF 2,54 mm, vývody relé, řetězec 0805 rezistorů pod pravidly HV),
+- uzly stejné svorky (TERM / SNS / řetězec), mezi nimiž není napětí,
+- TERM↔TERM mezi piny patice ZIF (1,44–1,94 mm, daná roztečí patice).
+
+### Kontrola vyrobitelnosti (JLCPCB, 1–2 vrstvy)
+
+| Pravidlo | Limit JLCPCB | Deska |
+|---|---|---|
+| Šířka spoje | 0,10 mm | min. 0,20 mm |
+| Mezera spoj/měď | 0,10 mm (SMD ploška–ploška 0,15) | min. 0,153 mm; plošky jedné součástky 0,20 mm (USB-C) |
+| Prokovy | příplatek při otvoru < 0,3 mm A průměru ≤ 0,4 mm | 0,3/0,6, 0,4/0,8, 0,5/1,0, 0,6/1,2 → bez příplatku |
+| Otvor–otvor | prokov 0,2 mm, otvory plošek 0,45 mm | min. 0,575 mm |
+| Otvor prokovu → cizí měď | 0,2 mm | min. 0,325 mm |
+| Neprokovený otvor → měď | 0,2 mm | min. 0,232 mm (kolík USB-C ↔ USB_DN) |
+| Prokovený otvor → měď | 0,28 mm | min. 1,29 mm |
+| Měď → okraj desky | 0,2 mm (doporučeno 0,3) | 0,40 mm (plošky/spoje), polygon 0,51 mm |
+| Neprokovený otvor | 0,5 mm | min. 0,8 mm |
+| Mezikruží (J2) | doporučeno 0,25 mm | 0,35 mm |
+| Potisk | čára 0,15 mm, text 1,0 mm | čáry ≥ 0,15 mm; popisky 1,09 mm (pár 1,02 mm), tah 0,15 mm |
+
+- Z footprintu U8 bylo odstraněno 12 nezapojených prokovů 0,25/0,4 mm (příplatek za malé prokovy). Po opětovném „Update PCB“ nebo importu U8 se mohou vrátit, pak je znovu smažte.
+
+### Součástky blízko okraje
+JLC v podmínkách osazení chce ≥ 2,5 mm od těla součástky k okraji.
+- USB-C přesahuje horní okraj o 0,8 mm a páčka vypínače SW1 o ≈ 1 mm (záměrně, kvůli krabičce).
+- U8 0,15 mm (pájí se ručně).
+- K_BAT1 0,43 mm, čelo BAT ≈ 1,5 mm, J_DISP 0,80 mm, SW3 0,95 mm, R_SENSE1 1,0 mm, LED1 1,5 mm, RPD_1/C_PWM1 1,6 mm, RB_n_3 1,8 mm, SW2/SW4 ≈ 3 mm.
+- Economic PCBA uvádí technologické okraje jako „nejsou nutné“. Pokud je JLC při kontrole bude chtít, přijměte jejich okraje nebo panelizaci (USB-C a SW1 potřebují mezeru v horním okraji).
+
+## Krabička a bezpečnost (zbývá)
+- Krabička z 3D tiskárny: otvor pro páčku SW1 (≈ 1 mm za okrajem), otvor pro konektor JST u horního okraje, vstup vodičů do J3 na levém okraji, hmatníky pro SW2/SW4, popis patice ZIF na víku (tělo patice zakryje potisk pod ní).
+- Varování u vysokonapěťové zóny a na víku: „J3 max 250 V, ZIF max 50 V“.
+- Ochranný lak na vysokonapěťovou zónu, nylonové šrouby a distanční sloupky.
+- Li-Pol článek s ochranným obvodem, pin 1 JST = + (na potisku „+“).
+- Tepelně je TP4056 a Q_LOAD1 chlazený jen zemním polygonem / polygonem sítě.

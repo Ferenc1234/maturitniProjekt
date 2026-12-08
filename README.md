@@ -8,27 +8,30 @@ Příklad: rezistor naměřený jako 2356 Ω je pro praxi nesmyslné číslo. Te
 
 | Součástka | Rozsah | Očekávaná přesnost* |
 |---|---|---|
-| Rezistory | 1 Ω – 10 MΩ | ±0,1–0,2 % (100 Ω – 1 MΩ) |
-| Kondenzátory | ~1 pF – 10 mF | ±1 % (malé), ±2–5 % (elektrolyty) |
-| Cívky | 0,5 µH – 1 mH (orientačně do 10 mH) | ±2–5 % |
+| Rezistory | 1 Ω – 50 MΩ | ±0,1–0,2 % (100 Ω – 1 MΩ), ±2–3 % (10–50 MΩ) |
+| Kondenzátory | ~1 pF – 100 mF | ±1 % (malé), ±2–5 % (elektrolyty) |
+| ESR a Vloss kondenzátorů | ESR u elektrolytů od ~100 µF | ±(2 % + 30 mΩ) |
+| Cívky | 0,5 µH – 1 mH (orientačně do 10 mH), velké od ~1–2 H | ±2–5 % / ~±10 % |
 | Diody, LED, Zenerovy diody | Vf do 2,4 V; Zener 1–20 V | ±1 mV / ±0,2 % |
 | Bipolární tranzistory NPN/PNP | hFE, U_BE | ±2–5 % |
-| MOSFET N/P | typ, U_GS(th) do ~20 V | ±5 mV |
+| MOSFET N/P, IGBT | typ, U_GS(th) / U_GE(th) do ~20 V | ±5 mV / ±0,2 % |
 | Citlivé tyristory a triaky | spouštění a přidržení | dobrý / vadný |
 | Baterie a akumulátory | napětí 0,5–15 V, vnitřní odpor, orientační kapacita | ±0,1 % / ±(2 % + 30 mΩ) / ±20–30 % |
 
-\*Odhad z parametrů použitých součástek po kalibraci, zatím neověřeno měřením. Podrobnosti v [docs/funkce.md](docs/funkce.md).
+\*Odhad z parametrů použitých součástek po kalibraci, zatím neověřeno měřením. ESR, Vloss, kondenzátory nad 10 mF, velké cívky a IGBT obstará jen firmware bez dalšího hardwaru. Podrobnosti v [docs/funkce.md](docs/funkce.md), srovnání s LCR-T7 a dalšími testery v [docs/porovnani.md](docs/porovnani.md).
 
 ## Hardware v kostce
 
 - **MCU:** ESP32-S3-WROOM-1-N8. Displej nebo webové rozhraní; Wi-Fi je při měření vypnutá.
 - **Měřicí jádro:** 24bitový A/D převodník TI ADS1220, reference TI REF5025 (2,5 V), buffer OPA2333, ratiometrické měření.
-- **Rozsahy:** multiplexer TMUX1108 a referenční rezistory 1k/10k/100k/1M (0,1 %).
+- **Rozsahy:** multiplexer TMUX1108 a referenční rezistory 1k/10k/100k/1M (0,1 %) + 10M (1 %).
 - **L/C:** oscilátor s komparátorem TLV3201 (≈ 1,07 MHz), kmitočet měří čítač ESP32.
 - **24V modul:** step-up MT3608 a zdroj proudu LM317L (≈ 5,7 mA) pro Zenerovy diody, modré LED, tyristory a U_GS(th).
-- **3 měřicí svorky** v patici ZIF-14. Každá svorka má ochranu do 400 V DC / 230 V AC (PTC, odporový dělič, vybíjení, oddělovací relé HFD3).
-- **Napájení:** Li-Pol 1S, nabíjení TP4056 přes USB-C, LDO AP2112K 3,3 V.
+- **3 měřicí svorky:** patice ZIF-14 v rozložení jako LCR-T7 a šroubovací svorkovnice pro hroty. Každá svorka má ochranu do 400 V DC / 230 V AC (PTC, odporový dělič, vybíjení, oddělovací relé HFD3).
+- **Napájení:** Li-Pol 1S, nabíjení TP4056 přes USB-C, LDO AP2112K 3,3 V, vypínač.
+- **Ovládání:** dvě uživatelská tlačítka u svorek, RESET, stavová LED.
 - **Konektor displeje:** univerzální 8pinový (SPI TFT ST7735/ST7789 nebo I²C OLED); typ displeje se volí jen v kódu.
+- **DPS:** 100 × 100 mm, 2 vrstvy, součástky jen nahoře, osazení JLCPCB Economic PCBA.
 
 Popis zapojení: [docs/hardware.md](docs/hardware.md).
 
@@ -37,10 +40,12 @@ Popis zapojení: [docs/hardware.md](docs/hardware.md).
 | Cesta | Obsah |
 |---|---|
 | `docs/funkce.md` | funkce, rozsahy, přesnost, záměrně vynechané funkce |
-| `docs/hardware.md` | popis zapojení po blocích, mapa GPIO, patice, relé |
+| `docs/hardware.md` | popis zapojení po blocích, mapa GPIO, multiplexer, patice, relé, rozložení DPS |
 | `docs/firmware.md` | pravidla pro firmware: bezpečnost, kalibrace, postupy měření |
-| `docs/vyroba.md` | výroba DPS a osazení u JLCPCB, ruční pájení, cena |
+| `docs/vyroba.md` | výroba DPS a osazení u JLCPCB, ruční pájení, cena, kontrola vyrobitelnosti |
 | `docs/seznamSoucastek.md` | kusovník (BOM) s čísly LCSC |
+| `docs/porovnani.md` | srovnání s testery LCR-T7, GM328A, FNIRSI LCR-P1 a Peak DCA75 |
+| `docs/historie-navrhu.md` | historie změn schématu a DPS (kola 1–9) |
 | `kicad/`, `scripts/`, `PROJECT_STATE.md`, `GEMINI.md` | **starší verze** návrhu v KiCadu a pomocné skripty (archiv) |
 
 Aktuální schéma a DPS jsou v **EasyEDA Standard** (projekt `maturitni_projekt`, 7 listů schématu + DPS).
@@ -51,7 +56,8 @@ Aktuální schéma a DPS jsou v **EasyEDA Standard** (projekt `maturitni_projekt
 - [x] Schéma (7 listů) včetně kontroly a oprav
 - [x] Kusovník optimalizovaný pro JLCPCB Economic PCBA
 - [x] Rozmístění součástek na DPS 100 × 100 mm (jednostranně, 2 vrstvy)
-- [ ] Vedení spojů na DPS + DRC
+- [x] Vedení spojů na DPS + DRC
+- [ ] Krabička (3D tisk)
 - [ ] Výroba a oživení
 - [ ] Firmware (měření, E12 klasifikace, displej, web)
 - [ ] Ověření přesnosti měřením
@@ -59,6 +65,7 @@ Aktuální schéma a DPS jsou v **EasyEDA Standard** (projekt `maturitni_projekt
 ## ⚠️ Bezpečnost
 
 - Svorky jsou navržené tak, aby přežily nabitý kondenzátor do 400 V DC nebo omylem připojenou síť 230 V. Jde ale o **studentský projekt bez certifikace**. Síť ani vysoké napětí záměrně neměřte.
+- Šroubovací svorkovnice snese 250 V, patice ZIF jen 50 V. Jsou zapojené paralelně, takže na patici je vždy stejné napětí jako na svorkovnici.
 - Velké nabité kondenzátory před měřením vybijte. Vestavěné vybíjení je pomalé (stovky kΩ).
 - Během měření má být odpojené USB (nabíječka spojuje zem testeru s ochranným vodičem).
 - Používejte Li-Pol článek **s ochrannou elektronikou** (deska nemá vlastní ochranu článku).
