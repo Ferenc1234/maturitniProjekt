@@ -22,7 +22,7 @@ Příklad: rezistor naměřený jako 2356 Ω je pro praxi nesmyslné číslo. Te
 
 ## Hardware v kostce
 
-- **MCU:** ESP32-S3-WROOM-1-N8. Displej nebo webové rozhraní; Wi-Fi je při měření vypnutá.
+- **MCU:** ESP32-S3FN8 (čip přímo na desce, 8 MB flash, krystal 40 MHz, anténa vyleptaná na DPS). Displej nebo webové rozhraní; Wi-Fi je při měření vypnutá.
 - **Měřicí jádro:** 24bitový A/D převodník TI ADS1220, reference TI REF5025 (2,5 V), buffer OPA2333, ratiometrické měření.
 - **Rozsahy:** multiplexer TMUX1108 a referenční rezistory 1k/10k/100k/1M (0,1 %) + 10M (1 %).
 - **L/C:** oscilátor s komparátorem TLV3201 (≈ 1,07 MHz), kmitočet měří čítač ESP32.
@@ -31,7 +31,7 @@ Příklad: rezistor naměřený jako 2356 Ω je pro praxi nesmyslné číslo. Te
 - **Napájení:** Li-Pol 1S, nabíjení TP4056 přes USB-C, LDO AP2112K 3,3 V, vypínač.
 - **Ovládání:** dvě uživatelská tlačítka u svorek, RESET, stavová LED.
 - **Konektor displeje:** univerzální 8pinový (SPI TFT ST7735/ST7789 nebo I²C OLED); typ displeje se volí jen v kódu.
-- **DPS:** 100 × 100 mm, 2 vrstvy, součástky jen nahoře, osazení JLCPCB Economic PCBA.
+- **DPS:** 100 × 100 mm, 2 vrstvy, součástky jen nahoře, osazení JLCPCB Economic PCBA (ručně se pájí jen patice ZIF).
 
 Popis zapojení: [docs/hardware.md](docs/hardware.md).
 
@@ -45,7 +45,7 @@ Popis zapojení: [docs/hardware.md](docs/hardware.md).
 | `docs/vyroba.md` | výroba DPS a osazení u JLCPCB, ruční pájení, cena, kontrola vyrobitelnosti |
 | `docs/seznamSoucastek.md` | kusovník (BOM) s čísly LCSC |
 | `docs/porovnani.md` | srovnání s testery LCR-T7, GM328A, FNIRSI LCR-P1 a Peak DCA75 |
-| `docs/historie-navrhu.md` | historie změn schématu a DPS (kola 1–9) |
+| `docs/historie-navrhu.md` | historie změn schématu a DPS (kola 1–11) |
 | `easyeda/` | **aktuální návrh**: zdrojové soubory EasyEDA (7 listů schématu + DPS), náhledy SVG, kusovník CSV |
 | `kicad/`, `scripts/`, `PROJECT_STATE.md`, `GEMINI.md` | **starší verze** návrhu v KiCadu a pomocné skripty (archiv) |
 

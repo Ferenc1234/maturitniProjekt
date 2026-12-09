@@ -1,6 +1,6 @@
 # Seznam součástek (BOM)
 
-Stav k 9. 12. 2026, vytaženo z DPS v EasyEDA (projekt `maturitni_projekt`). Celkem **162 součástek, 48 druhů**. Sklad JLCPCB ověřen 9. 12. 2026 (tabulka na konci).
+Stav k 9. 12. 2026, vytaženo z DPS v EasyEDA (projekt `maturitni_projekt`). Celkem **178 součástek, 57 druhů** (bez neosazovaných C_ANT1/C_ANT2). Sklad JLCPCB ověřen 9. 12. 2026 (tabulka na konci).
 
 Sloupec JLC (cena u JLCPCB Economic PCBA):
 - **Z/P** = základní nebo preferovaný díl (bez poplatku)
@@ -13,7 +13,7 @@ Sloupec JLC (cena u JLCPCB Economic PCBA):
 
 | Funkce | Ozn. | Ks | Díl | LCSC | Pouzdro | JLC |
 |---|---|---|---|---|---|---|
-| Mikrokontrolér (Wi-Fi/BT) | U8 | 1 | ESP32-S3-WROOM-1-N8 | C2913198 | modul | Ručně (JLC jen ve Standard PCBA) |
+| Mikrokontrolér (Wi-Fi/BT, 8 MB flash v pouzdře) | U8 | 1 | Espressif ESP32-S3FN8 | C2913196 | QFN-56 7 × 7 mm | Rozš. |
 | 24bit Σ-Δ ADC | U2 | 1 | TI ADS1220IPWR | C48263 | TSSOP-16 | Rozš. |
 | Reference 2,5 V | U3 | 1 | TI REF5025AIDR | C11341 | SOIC-8 | Rozš. |
 | Zero-drift OZ (buffer + buzení báze) | U4 | 1 | TI OPA2333AIDR | C38732 | SOIC-8 | Rozš. |
@@ -23,6 +23,23 @@ Sloupec JLC (cena u JLCPCB Economic PCBA):
 | LDO 3,3 V 600 mA | U10 | 1 | AP2112K-3.3TRG1 | C22365427 | SOT-23-5 | Rozš. |
 | Step-up 24 V | U5 | 1 | MT3608 | C84817 | SOT-23-6 | Rozš. |
 | Zdroj proudu ≈ 5,7 mA | U9 | 1 | LM317LIPK | C49368358 | SOT-89 | Rozš. |
+
+## ESP32-S3: krystal, RF a blokování (od 11. kola)
+
+| Funkce | Ozn. | Ks | Díl | LCSC | Pouzdro | JLC |
+|---|---|---|---|---|---|---|
+| Krystal 40 MHz | X1 | 1 | YXC X322540MPB4SI | C9010 | 3225 | Rozš. |
+| Cívka 2,0 nH (filtr VDD3P3, RF přizpůsobení) | L_VDD, L_RF | 2 | Murata LQG15HS2N0S02D | C18216 | 0402 | Rozš. |
+| Cívka 24 nH (sériově s XTAL_P) | L_XTAL | 1 | Sunlord SDCL1005C24NJTDF | C74301 | 0402 | Rozš. |
+| 1,5 pF C0G (RF přizpůsobení) | C_RF1, C_RF2 | 2 | Murata GRM1555C1H1R5BA01D | C76957 | 0402 | Rozš. |
+| 22 pF C0G (krystal) | C_X1, C_X2 | 2 | FH 0402CG220J500NT | C1555 | 0402 | Z/P |
+| 100 nF X7R | C2, C_CPU, C_RTC, C_SPI1 | 4 | Samsung CL05B104KO5NNNC | C1525 | 0402 | Z/P |
+| 1 µF X5R | C_VDD2, C_VDDA1, C_SPI2 | 3 | Samsung CL05A105KA5NQNC | C52923 | 0402 | Z/P |
+| 10 nF X7R | C_VDDA2 | 1 | Samsung CL05B103KB5NNNC | C15195 | 0402 | Z/P |
+| 0 Ω (přívod antény) | R_ANT | 1 | UNI-ROYAL 0402WGF0000TCE | C17168 | 0402 | Z/P |
+| π-článek pro doladění antény | C_ANT1, C_ANT2 | – | neosazuje se | – | 0402 | – |
+
+Anténa je vyleptaná přímo na DPS (TI AN043), nemá vlastní díl.
 
 ## Tranzistory, diody, LED
 
@@ -61,7 +78,7 @@ Sloupec JLC (cena u JLCPCB Economic PCBA):
 
 | Hodnota | Ozn. | Ks | Díl | LCSC | Pouzdro | JLC |
 |---|---|---|---|---|---|---|
-| 100 nF X7R | C2, C3, C5, C6, C7, C14, C19, C22, C_PWM1 | 9 | CC0805KRX7R9BB104 | C49678 | 0805 | Z/P |
+| 100 nF X7R | C3, C5, C6, C7, C14, C19, C22, C_PWM1 | 8 | CC0805KRX7R9BB104 | C49678 | 0805 | Z/P |
 | 1 µF X7R 50 V | C8, C16, C17, C18, C_PWM_B | 5 | CL21B105KBFNNNE | C28323 | 0805 | Z/P |
 | 10 µF X5R 25 V | C1, C4, C9, C10, C11, C15 | 6 | CL21A106KAYNNNE | C15850 | 0805 | Z/P |
 | 10 µF X5R 50 V | C13 | 1 | CL31A106KBHNNNE | C13585 | 1206 | Z/P |
@@ -86,11 +103,15 @@ Mimo desku: článek Li-Pol 1S 400–500 mAh **s ochranným obvodem** (JST-PH, p
 
 ## Sklad JLCPCB a Economic PCBA (ověřeno 9. 12. 2026)
 
-Pro 2 osazené desky jsou všechny díly skladem kromě níže uvedených. Všechny díly kromě ESP32 modulu jsou v knihovně JLC označené „Economic and Standard“.
+Pro 2 osazené desky jsou všechny díly skladem kromě níže uvedených. Všechny díly v knihovně JLC jsou označené „Economic and Standard“, takže je JLC osadí v Economic PCBA (v knihovně chybí jen patice ZIF).
 
 | Díl | LCSC | Sklad JLC | Potřeba (2 desky) | Poznámka |
 |---|---|---|---|---|
-| ESP32-S3-WROOM-1-N8 (U8) | C2913198 | 4 146 | 2 | JLC ho osadí jen ve **Standard PCBA**. Všechny moduly ESP32-S3 (WROOM, MINI, i od jiných výrobců) jsou „Standard Only“ nebo nejsou skladem; v Economic jde jen samotný čip ESP32-S3. |
+| ESP32-S3FN8 (U8) | C2913196 | 6 123 | 2 | Od 11. kola místo modulu ESP32-S3-WROOM-1-N8 (C2913198), který je u JLC „Standard Only“ jako všechny moduly ESP32-S3. Čip je „Economic and Standard“, 3,24 USD/ks. |
+| Krystal X322540MPB4SI (X1) | C9010 | 24 249 | 2 | OK |
+| LQG15HS2N0S02D (L_VDD, L_RF) | C18216 | 91 796 | 4 | OK |
+| SDCL1005C24NJTDF (L_XTAL) | C74301 | 136 217 | 2 | OK |
+| GRM1555C1H1R5BA01D (C_RF1, C_RF2) | C76957 | 68 826 | 4 | OK |
 | PTC B59907A0120A062 | C3760583 | 0 | 6 | Pre-order u JLC (≈ 27 dní, min. 30 ks, ≈ 0,30 USD/ks), pak ho JLC osadí. Jinak Farnell/DigiKey a ruční pájení. Náhrada skladem není: jediný 400V PTC skladem je vývodový s odporem 18 Ω a přídržným proudem 200 mA, což by změnilo chování ochrany. |
 | JST S2B-PH-SM4-TB (BAT) | C295747 | 0 | 2 | Vyprodáno → nahrazeno LXWCONN PH2.0mm-2P-WT (C53055418, 11 617 ks), plošky se liší o < 0,1 mm. |
 | TLV3201AIDCKT (U6) | C133590 | 90 | 2 | málo kusů, objednat brzy |

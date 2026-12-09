@@ -169,6 +169,6 @@ Plus na T1, minus na T2, T3 volná. Baterie je zdroj, proto má vlastní vstupn�
 |---|---|
 | SW1 | vypínač (EN LDO). Nabíjení funguje i vypnuté, klidový odběr ≈ 20–50 µA (děliče). |
 | SW2 = BTN1 (IO0) | uživatelské tlačítko, aktivní v L, umí probudit z RTC spánku. S RESET = režim nahrávání. |
-| SW4 = BTN2 (IO46) | uživatelské tlačítko, aktivní v H (pull-down 100 kΩ). Strapping pin: při resetu nedržet spolu s BOOT. |
+| SW4 = BTN2 (IO39) | uživatelské tlačítko, aktivní v H (pull-down 100 kΩ). |
 | SW3 | RESET (EN), firmware ho nečte. |
-| LED1 (IO45) | stav, varování při napětí na svorkách. |
+| LED1 (IO3) | stav, varování při napětí na svorkách. |

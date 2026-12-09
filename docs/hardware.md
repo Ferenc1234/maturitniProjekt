@@ -5,7 +5,7 @@ Schéma je v **EasyEDA Standard**, projekt `maturitni_projekt`. Listy jsou propo
 | List | Obsah |
 |---|---|
 | 1 Napájení | USB-C, nabíječka TP4056, článek Li-Pol (JST), vypínač, LDO AP2112K, step-up MT3608 (24 V), měření VBAT/VBUS, tlačítka |
-| 2 MCU ESP32 | ESP32-S3-WROOM-1-N8, RC na EN, blokování, konektor displeje, stavová LED |
+| 2 MCU ESP32 | čip ESP32-S3FN8 (8 MB flash v pouzdře), krystal 40 MHz, RF přizpůsobení a anténa na DPS, RC na EN, blokování, konektor displeje, stavová LED |
 | 3 Analog | REF5025, ADS1220, TMUX1108 + referenční rezistory (1k–10M), buffer OPA2333 (A), buzení báze/hradla (B) |
 | 4 Přepínač 2V5/24V | relé K2 + budič, zdroj proudu LM317L (≈ 5,7 mA), dělič 100k/10k |
 | 5 LC oscilátor | komparátor TLV3201, rezonanční obvod 22 µH + 1 nF, kalibrační 1 nF |
@@ -22,43 +22,66 @@ DPS: 100 × 100 mm, 2 vrstvy, součástky jen na horní straně. Kromě patice Z
 - **TP4056:** nabíjecí proud 1200 V / R12 = 1200 / 3 kΩ ≈ **400 mA**, pro článek 400–500 mAh. Vstup teploty je uzemněný.
 - **Li-Pol 1S** na konektoru JST-PH: pin 1 = +, pin 2 = −. Použijte článek s ochranným obvodem.
 - **SW1** (posuvný přepínač) spíná EN pinu LDO **AP2112K-3.3** (600 mA). V poloze vypnuto drží EN na zemi pull-down R27 100 kΩ. Nabíjení funguje i ve vypnutém stavu.
-- **MT3608** z VBAT: výstup 0,6 V × (1 + 39k/1k) = **24,0 V**. Zapíná se pinem IO37 (pull-down R16).
+- **MT3608** z VBAT: výstup 0,6 V × (1 + 39k/1k) = **24,0 V**. Zapíná se pinem IO47 (pull-down R16).
 - **Cívky relé** a jejich ochranné diody jsou napájené z **VBAT** (ne z 3,3 V), aby nezatěžovaly analogovou větev.
 - **VBAT_SENSE:** dělič 100k/100k + 100 nF → IO6.
-- **VBUS_DET:** dělič 100k/100k → IO8 (čte se analogově; ≈ 2,5 V = USB připojeno).
+- **VBUS_DET:** dělič 100k/100k → IO7 (čte se analogově; ≈ 2,5 V = USB připojeno).
 
 ## MCU – mapa GPIO
 
-| GPIO | Signál | Poznámka |
-|---|---|---|
-| IO0 | BOOT / BTN1 | tlačítko SW2 u svorek; s RESET = režim nahrávání, jinak uživatelské tlačítko (aktivní v L) |
-| EN | ESP_EN | 10 kΩ + 1 µF, tlačítko RESET SW3 |
-| IO1 / IO2 / IO9 | ADC_1 / ADC_2 / ADC_3 | napětí na svorkách T1/T2/T3 (1 : 168), ADC1 |
-| IO3 | DISP_DC | |
-| IO4 | FREQ_IN | výstup LC oscilátoru → PCNT |
-| IO5 | MUX_EN | povolení TMUX1108 |
-| IO6 | VBAT_SENSE | ADC |
-| IO7 | BASE_DRV | ADC, kontrola buzení báze |
-| IO8 | VBUS_DET | ADC |
-| IO10 | ADC_CS | CS ADS1220, pull-up 10 kΩ |
-| IO11 / IO12 / IO13 | SPI_MOSI / SPI_SCLK / SPI_MISO | ADS1220 |
-| IO14 | ADC_DRDY | |
-| IO15 / IO16 / IO17 | MUX_A / B / C | adresa TMUX1108 (A0 / A1 / A2) |
-| IO18 | EN_RELAY | relé K2 |
-| IO19 / IO20 | USB D− / D+ | nativní USB |
-| IO21 | DISP_SCK | |
-| IO35 | PWM_B | buzení báze/hradla |
-| IO36 | PWM_1 | hradlo zátěže baterie |
-| IO37 | EN_BOOST | zapnutí 24 V |
-| IO38 | CCAL_EN | kalibrační kondenzátor LC |
-| IO39 | KBAT_1 | relé K_BAT1 |
-| IO40 / IO41 / IO42 | KISO_3 / KISO_2 / KISO_1 | oddělovací relé svorek |
-| IO43 / IO44 | DISP_BL / DISP_RST | piny UART0, proto konzole přes USB-CDC |
-| IO45 | LED_STAT | stavová LED |
-| IO46 | BTN2 | tlačítko SW4 u svorek, pull-down 100 kΩ, aktivní v H. Strapping pin: při resetu nedržet spolu s BOOT. |
-| IO47 / IO48 | DISP_MOSI / DISP_CS | |
+Od 11. kola je na desce samotný čip **ESP32-S3FN8** (QFN-56), ne modul. GPIO jsou přiřazená tak, aby se vývody čipu daly vyvést bez křížení (viz [historie-navrhu.md](historie-navrhu.md)).
 
-Volné GPIO už nezbývá. Všechny výstupy pro relé a spínače mají pull-down, takže po zapnutí je vše rozepnuté.
+| GPIO | Pin čipu | Signál | Poznámka |
+|---|---|---|---|
+| EN (CHIP_PU) | 4 | ESP_EN | 10 kΩ + 1 µF, tlačítko RESET SW3 |
+| IO0 | 5 | BOOT / BTN1 | tlačítko SW2 u svorek; s RESET = režim nahrávání, jinak uživatelské tlačítko (aktivní v L) |
+| IO1 / IO2 / IO9 | 6 / 7 / 14 | ADC_1 / ADC_2 / ADC_3 | napětí na svorkách T1/T2/T3 (1 : 168), ADC1 |
+| IO3 | 8 | LED_STAT | stavová LED, aktivní v H |
+| IO4 | 9 | PWM_B | buzení báze/hradla |
+| IO5 | 10 | MUX_EN | povolení TMUX1108 |
+| IO6 | 11 | VBAT_SENSE | ADC |
+| IO7 | 12 | VBUS_DET | ADC |
+| IO8 | 13 | BASE_DRV | ADC, kontrola buzení báze |
+| IO10 | 15 | ADC_DRDY | |
+| IO11 / IO12 / IO14 | 16 / 17 / 19 | SPI_SCLK / SPI_MISO / SPI_MOSI | ADS1220 |
+| IO13 | 18 | ADC_CS | CS ADS1220, pull-up 10 kΩ |
+| IO16 / IO17 / IO21 | 22 / 23 / 27 | MUX_B / MUX_C / MUX_A | adresa TMUX1108 (A1 / A2 / A0) |
+| IO18 | 24 | EN_RELAY | relé K2 |
+| IO19 / IO20 | 25 / 26 | USB D− / D+ | nativní USB |
+| IO33 / IO34 | 38 / 39 | DISP_SCK / DISP_MOSI | |
+| IO35 | 40 | PWM_1 | hradlo zátěže baterie |
+| IO36 | 41 | CCAL_EN | kalibrační kondenzátor LC |
+| IO37 | 42 | DISP_CS | |
+| IO38 | 43 | KISO_3 | oddělovací relé K_ISO3 |
+| IO39 | 44 | BTN2 | tlačítko SW4 u svorek, pull-down 100 kΩ, aktivní v H |
+| IO40 | 45 | KISO_2 | oddělovací relé K_ISO2 |
+| IO41 | 47 | DISP_DC | |
+| IO42 | 48 | KISO_1 | oddělovací relé K_ISO1 |
+| IO43 / IO44 | 49 / 50 | DISP_RST / DISP_BL | piny UART0, proto konzole přes USB-CDC; výpis ROM na IO43 při startu jen několikrát resetuje displej, nevadí to |
+| IO45 | 51 | KBAT_1 | relé K_BAT1. Strapping pin (napětí VDD_SPI): při resetu musí být v L, drží ho pull-down R_BAT_PD1 10 kΩ |
+| IO47 | 37 | EN_BOOST | zapnutí 24 V |
+| IO48 | 36 | FREQ_IN | výstup LC oscilátoru → PCNT |
+
+- Nezapojené: IO15 (pin 21) a IO46 (pin 52, strapping pin), nejsou vyvedené na konektor. Piny 28 a 30–35 (IO26–IO32) používá flash uvnitř pouzdra.
+- IO39–IO42 jsou zároveň piny JTAG. Ladí se přes USB (USB-Serial-JTAG), takže je firmware může používat jako běžné GPIO.
+- Všechny výstupy pro relé a spínače mají pull-down, takže po zapnutí je vše rozepnuté.
+
+## ESP32-S3FN8 – napájení, krystal a anténa
+
+Zapojení podle *ESP32-S3 Hardware Design Guidelines* (Espressif):
+- **VDD3P3 (piny 2, 3, napájení vysílače):** z +3V3 přes L_VDD 2,0 nH, za ní C2 100 nF + C_VDD2 1 µF. Na +3V3 je C15 10 µF.
+- **VDDA (55, 56):** C_VDDA1 1 µF + C_VDDA2 10 nF. **VDD3P3_RTC (20):** C_RTC 100 nF. **VDD3P3_CPU (46):** C_CPU 100 nF. **VDD_SPI (29, napájí flash):** C_SPI1 100 nF + C_SPI2 1 µF. Napětí VDD_SPI je 3,3 V, protože IO45 je při startu v L.
+- **CHIP_PU:** R9 10 kΩ na +3V3 a C8 1 µF na GND (zpožděný start po zapnutí).
+- **Krystal 40 MHz** X1 (YXC X322540MPB4SI, 3225) s kondenzátory C_X1/C_X2 22 pF a cívkou L_XTAL 24 nH v sérii s XTAL_P. Hodnoty kondenzátorů se při oživení doladí podle naměřené odchylky kmitočtu.
+- **RF:** LNA_IN (pin 1) → C_RF1 1,5 pF na GND → L_RF 2,0 nH → C_RF2 1,5 pF na GND (přizpůsobení k 50 Ω podle Espressifu) → R_ANT 0 Ω → anténa. Pozice C_ANT1/C_ANT2 (π-článek) jsou na DPS, ale neosazují se; slouží k doladění antény síťovým analyzátorem.
+- **Anténa:** meandrovaná anténa typu inverted-F podle TI AN043 (2,4 GHz) vyleptaná na horní vrstvě u horního okraje desky. Uzemňovací rameno je spojené se zemí prokovem; EasyEDA to v DRC hlásí jako zkrat RF_ANT ↔ GND (záměrné, jediné nové hlášení).
+
+**Oddělení vf od zbytku desky:**
+- Pod anténou a kolem ní není měď v žádné vrstvě (výřez 16,7 × 6,5 mm až k okraji desky), podél okraje výřezu je řada zemních prokovů.
+- RF spoj od pinu 1 k anténě má ≈ 8 mm, vede jen po horní vrstvě nad souvislou zemí; zemní plošky kondenzátorů mají každá vlastní prokov a podél spoje je zemní „plot“ z prokovů.
+- Pod čipem, RF větví a krystalem nevedou ve spodní vrstvě žádné signály, je tam souvislá zem. Středová ploška čipu má 9 prokovů do spodní zemní vrstvy.
+- Krystal je hned vedle čipu (≈ 5 mm od vývodů), spoje XTAL jsou krátké a nekříží je žádný jiný signál.
+- Analogové jádro (ADS1220, REF5025, TMUX1108, OPA2333) je ≈ 20 mm pod čipem a ≈ 30 mm od antény. Wi-Fi je při měření vypnutá (viz [firmware.md](firmware.md)).
 
 ## Analogové jádro
 
@@ -93,7 +116,7 @@ Adresa 000 už není „nic“. Klidový stav je MUX_EN = 0, otevřený kanál j
 - Na rozsahu 10 MΩ se navíc odečítá svod naměřený s otevřenými svorkami (viz [firmware.md](firmware.md)).
 
 **Buzení báze/hradla:**
-- IO35 PWM → 10 kΩ / 1 µF → OPA2333 (B) sledovač (`BASE_DRV`, zpětně i na IO7) → R_B3 1 kΩ 0,1 % → CORE_3 → relé K_ISO3 → T3.
+- IO4 PWM → 10 kΩ / 1 µF → OPA2333 (B) sledovač (`BASE_DRV`, zpětně i na IO8) → R_B3 1 kΩ 0,1 % → CORE_3 → relé K_ISO3 → T3.
 - NPN: I_B = (U_DRV − U_AIN3) / 1 kΩ (proud do báze). PNP: I_B = (U_AIN3 − U_DRV) / 1 kΩ (proud z báze) a přes R_ref teče proud emitoru, takže I_C = I_E − I_B. U_DRV se kalibruje přes AIN3 při rozepnutém K_ISO3.
 - Maximální proud hradla ≈ 2,4 mA (napájení 3,3 V, OPA2333 dá nejvýš ≈ 5 mA).
 
@@ -111,7 +134,7 @@ Adresa 000 už není „nic“. Klidový stav je MUX_EN = 0, otevřený kanál j
   - Rezonanční obvod (`LC_NODE`) je připojený přes C17 1 µF.
   - IN− (`OSC_N`) je střední hodnota přes R28/C18.
 - Obvod: L2 22 µH ‖ C20 1 nF C0G 1 % → f₀ ≈ 1,07 MHz.
-- Kalibrace: C21 1 nF 1 % připojí Q_CCAL (IO38).
+- Kalibrace: C21 1 nF 1 % připojí Q_CCAL (IO36).
 - Měřená součástka se připojí paralelně přes kanál S7: LC_NODE → MEASURE_HIGH → K2 (klid) → K_ISO1 → T1.
 - Oscilátor nejde použít jako kmitočtoměr pro vnější signál: L2 vnější signál zkratuje.
 
@@ -122,9 +145,9 @@ Adresa 000 už není „nic“. Klidový stav je MUX_EN = 0, otevřený kanál j
 | Relé | GPIO | V klidu | Sepnuto |
 |---|---|---|---|
 | K_ISO1 | IO42 | T1 → snímání + vybíjení | T1 → MSR_1 (oba póly v sérii) |
-| K_ISO2 | IO41 | T2 → snímání + vybíjení | T2 → MSR_2 |
-| K_ISO3 | IO40 | T3 → snímání + vybíjení | T3 → CORE_3 (báze/hradlo, AIN3) |
-| K_BAT1 | IO39 | rozpojeno | T1 → zátěž (AO3400A + 1 Ω) |
+| K_ISO2 | IO40 | T2 → snímání + vybíjení | T2 → MSR_2 |
+| K_ISO3 | IO38 | T3 → snímání + vybíjení | T3 → CORE_3 (báze/hradlo, AIN3) |
+| K_BAT1 | IO45 | rozpojeno | T1 → zátěž (AO3400A + 1 Ω) |
 | K2 | IO18 | T1 → měřicí jádro 2,5 V | T1 → 24V zdroj proudu |
 
 K_ISO jsou přepínací: když je svorka připojená k jádru, snímací dělič a vybíjení jsou od ní odpojené.
@@ -136,7 +159,7 @@ K_ISO jsou přepínací: když je svorka připojená k jádru, snímací dělič
 
 **Zátěž baterie:**
 - K_BAT1 → AO3400A → R_SENSE 1 Ω → GND.
-- Hradlo: PWM (IO36) → 10 kΩ / 100 nF → 100 Ω, pull-down 100 kΩ (max ≈ 3 V na hradle).
+- Hradlo: PWM (IO35) → 10 kΩ / 100 nF → 100 Ω, pull-down 100 kΩ (max ≈ 3 V na hradle).
 - Stejná cesta slouží i pro ESR a kapacitu velkých elektrolytů (plus na T1).
 
 ## Patice ZIF-14 (J2, CONNFLY DS1044-140G, pájí se ručně)
@@ -169,7 +192,7 @@ Rozložení jako u testeru LCR-T7 (K = T1, A = T2):
 | Tlačítko | Signál | Funkce |
 |---|---|---|
 | SW2 (u svorek) | IO0, BTN1 | uživatelské tlačítko; s RESET režim nahrávání (BOOT) |
-| SW4 (u svorek) | IO46, BTN2 | uživatelské tlačítko, aktivní v H |
+| SW4 (u svorek) | IO39, BTN2 | uživatelské tlačítko, aktivní v H |
 | SW3 (horní okraj) | EN | RESET |
 | SW1 (horní okraj) | EN LDO | vypínač |
 
@@ -177,7 +200,7 @@ Rozložení jako u testeru LCR-T7 (K = T1, A = T2):
 
 | Pin | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| Signál | GND | 3V3 | SCK/SCL (IO21) | MOSI/SDA (IO47) | RST (IO44) | DC (IO3) | CS (IO48) | BL (IO43) |
+| Signál | GND | 3V3 | SCK/SCL (IO33) | MOSI/SDA (IO34) | RST (IO43) | DC (IO41) | CS (IO37) | BL (IO44) |
 
 - Pořadí odpovídá běžným SPI TFT modulům (ST7735/ST7789).
 - 4pinový I²C OLED (GND, VCC, SCL, SDA) se zasune do pinů 1–4; na SCL/SDA jsou pull-upy 10 kΩ.
@@ -185,7 +208,7 @@ Rozložení jako u testeru LCR-T7 (K = T1, A = T2):
 
 ## Rozložení DPS
 
-- **Horní pás:** napájení (USB-C, TP4056, MT3608, AP2112K) vlevo, ESP32 vpravo. Anténa ESP32 je u horního okraje, pod ní není měď v žádné vrstvě. Vypínač SW1 a konektor článku míří ven přes horní okraj.
+- **Horní pás:** napájení (USB-C, TP4056, MT3608, AP2112K) vlevo, ESP32-S3FN8 s krystalem vpravo. Anténa na DPS je u horního okraje (x ≈ 76–93 mm), pod ní není měď v žádné vrstvě. Vypínač SW1 a konektor článku míří ven přes horní okraj.
 - **Vlevo:** vysokonapěťová zóna (3 ochranné buňky, patice ZIF J2, svorkovnice J3). V této zóně není zemní polygon v žádné vrstvě.
 - **Sloupec relé** (x ≈ 45,5 mm) je hranice. Kontakty relé míří do vysokonapěťové zóny, cívky do nízkonapěťové.
 - **Vpravo:** budiče, ADS1220/REF5025/TMUX1108, LC oscilátor, K2 + 24 V, zátěž baterie, konektor displeje. Tlačítka BTN1/BTN2 u dolního okraje vedle svorek.

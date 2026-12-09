@@ -33,7 +33,7 @@ Stav 6. 12. 2026 (po 9. kole úprav). Sloupec „Náš tester“ = cíle návrhu
 
 ## Možná vylepšení a rozhodnutí (6. 12. 2026)
 
-Tvrdé limity současného hardwaru: žádné volné GPIO (IO46 bylo poslední) a všechny 4 vstupy ADS1220 jsou obsazené. Každý další spínaný nebo měřený signál by potřeboval rozšiřovač I/O nebo vypuštění něčeho jiného (např. stavová LED1 uvolní IO45). JLC Economic: 3 USD za každý druh rozšířeného dílu v objednávce; základní a preferované díly jsou bez poplatku.
+Tvrdé limity současného hardwaru: volná zůstávají jen GPIO IO15 a IO46 (od 11. kola), nejsou ale vyvedená na konektor, a všechny 4 vstupy ADS1220 jsou obsazené. Každý další spínaný nebo měřený signál by potřeboval úpravu DPS, rozšiřovač I/O nebo vypuštění něčeho jiného (např. stavová LED1 uvolní IO3). JLC Economic: 3 USD za každý druh rozšířeného dílu v objednávce; základní a preferované díly jsou bez poplatku.
 
 | Vylepšení | Jak | Cena | Co se obětuje / riziko | Stav |
 |---|---|---|---|---|

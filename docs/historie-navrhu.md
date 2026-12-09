@@ -2,12 +2,50 @@
 
 Záloha stavu před opravami: projekt `maturitni_projekt záloha`. Aktuální rozsahy a přesnost jsou v [funkce.md](funkce.md), kontrola vyrobitelnosti v [vyroba.md](vyroba.md).
 
+## 11. kolo (9. 12. 2026) – ESP32-S3 jako čip, anténa na DPS
+
+Cíl: celou desku kromě patice ZIF osadí JLCPCB v Economic PCBA. Moduly ESP32-S3 jsou u JLC „Standard Only“, samotný čip ne. Schéma (listy 2 a 3) i DPS uložené, „Update PCB“ proveden, 178 součástek.
+
+**Schéma (list 2)**
+- U8: modul ESP32-S3-WROOM-1-N8 → čip **ESP32-S3FN8** (C2913196, QFN-56 7 × 7 mm, 8 MB flash v pouzdře).
+- Okolí čipu podle *ESP32-S3 Hardware Design Guidelines*:
+  - VDD3P3: L_VDD 2,0 nH + C2 100 nF + C_VDD2 1 µF; VDDA: C_VDDA1 1 µF + C_VDDA2 10 nF; VDD3P3_RTC: C_RTC 100 nF; VDD3P3_CPU: C_CPU 100 nF; VDD_SPI: C_SPI1 100 nF + C_SPI2 1 µF (blokovací kondenzátory 0402).
+  - CHIP_PU: R9 10 kΩ + C8 1 µF (beze změny).
+  - Krystal 40 MHz X1 (C9010) s C_X1/C_X2 22 pF, L_XTAL 24 nH v sérii s XTAL_P.
+  - RF: C_RF1 1,5 pF – L_RF 2,0 nH – C_RF2 1,5 pF, R_ANT 0 Ω, neosazený π-článek C_ANT1/C_ANT2 pro doladění antény.
+- GPIO přeřazená tak, aby se vývody čipu daly na DPS vyvést bez křížení. Platná mapa je v [hardware.md](hardware.md). Pravidla zůstala:
+  - vstupy ADC (ADC_1–3, VBAT_SENSE, VBUS_DET, BASE_DRV) na ADC1 (IO1–IO9),
+  - IO45 (strapping pin, napětí VDD_SPI) budí relé K_BAT1 a má pull-down, takže je při startu v L,
+  - na IO43 (U0TXD, při startu výpis ROM) je jen reset displeje, ne relé,
+  - nezapojené zůstávají IO15 a IO46.
+- Opravené poznámky na listech 2 a 3 (IO7 = VBUS_DET, PWM_B na IO4, BASE_DRV na IO8).
+
+**DPS**
+- U8 na (86,4; 18,0) mm, otočený o 270°. Krystal vpravo od čipu, RF větev svisle nad pinem 1, blokovací kondenzátory u napájecích pinů (C_RTC je kvůli místu ≈ 6 mm od pinu 20).
+- Anténa: meandrovaná inverted-F podle TI AN043 na horní vrstvě u horního okraje (napájecí bod 90,4; 6,2 mm), uzemňovací rameno s prokovem. Výřez mědi v obou vrstvách x = 76,5–93,2 mm, y = 0–6,45 mm, podél jeho okraje řada zemních prokovů.
+- RF spoj ≈ 8 mm jen po horní vrstvě, zemní prokov u každé zemní plošky RF dílů a „plot“ z prokovů podél spoje.
+- Spodní vrstva pod čipem, RF větví a krystalem je bez signálů (souvislá zem), středová ploška čipu má 9 prokovů.
+- Všech 37 sítí kolem MCU přetrasováno: vlastní router (PathFinder) + ručně schodiště prokovů pro SPI ADS1220 (piny 15–19) a sběrnice displeje/relé vpravo jen po horní vrstvě. Cloudový autorouter EasyEDA se nepoužil (smazal by ruční spoje).
+- Opravy nalezené při kontrole:
+  - R9 otočen o 180°: změna schématu prohodila sítě jeho plošek a EasyEDA přejmenovala připojené spoje (vznikl zkrat +3V3 ↔ ESP_EN). Spoje vráceny na původní sítě.
+  - Smazány zbytky po přesunutém C2 (zemní spoj a prokov v cestě ESP_EN).
+  - +3V3: spoje, které dřív vedly přes modul, nahrazeny – blokovací kondenzátory u pinů 46/55/56 jsou napojené na +3V3 u J_DISP po pravém okraji, C3 a C_RTC na přívod k L_VDD.
+  - GND: 4 zemní ostrůvky (U3/C5/C6, C4, C_RTC, C8) připojené prošívacími prokovy a krátkým zemním spojem.
+  - Potisk „BTN2 IO46“ → „BTN2 IO39“.
+
+**Ověřeno**
+- EasyEDA nehlásí žádný nepropojený spoj (0 ratsnest ve všech 148 sítích).
+- Mezery mezi spoji, prokovy a ploškami v oblasti MCU ≥ 0,15 mm (skript).
+- GND tvoří s polygony jednu síť (skript nad výplní polygonů).
+- DRC 145 = 144 dřívějších + 1 záměrné hlášení antény (RF_ANT ↔ GND).
+- Nové díly skladem u JLC (9. 12.): ESP32-S3FN8 6 123 ks, krystal 24 249 ks, ostatní desítky tisíc. Cena: +5 rozšířených dílů (≈ +15 USD poplatků), odpadá nákup a ruční pájení modulu.
+
 ## 10. kolo (9. 12. 2026) – osazení u JLCPCB a sklad
 
 - **BAT:** JST S2B-PH-SM4-TB (C295747) je u JLC vyprodaný (5 → 0 ks). Nahrazen konektorem LXWCONN PH2.0mm-2P-WT (C53055418, 11 617 ks, Economic). Footprint z knihovny EasyEDA: signálové plošky ±1,00 mm, 1,0 × 3,5 mm (dříve 3,8 mm), posun o 0,08 mm; montážní plošky ±3,35 mm. Zapojení pinů stejné (1 = VBAT, 2 = GND). Po „Update PCB“: spoje končí uvnitř nových plošek, DRC 144 (žádné hlášení u BAT), všech 99 zemních plošek v jedné síti.
 - **J3** svorkovnici osadí JLC (THT v Economic PCBA, C474882 skladem).
 - **PTC_1–3:** u JLC 0 ks; stejný díl jde u JLC předobjednat (≈ 27 dní, min. 30 ks). Rovnocenná náhrada skladem není.
-- **U8 ESP32-S3:** všechny moduly ESP32-S3 jsou u JLC „Standard Only“ (nebo nejsou skladem). V Economic PCBA by šel jen samotný čip ESP32-S3FN8 (8 MB flash v pouzdře) s krystalem, anténou a RF přizpůsobením přímo na desce. Zatím beze změny, modul se pájí ručně.
+- **U8 ESP32-S3:** všechny moduly ESP32-S3 jsou u JLC „Standard Only“ (nebo nejsou skladem). V Economic PCBA by šel jen samotný čip ESP32-S3FN8 (8 MB flash v pouzdře) s krystalem, anténou a RF přizpůsobením přímo na desce. V 10. kole beze změny, provedeno v 11. kole.
 - **J2** patice ZIF zůstává ručně (JLC ji nemá).
 - Kontrola skladu všech 48 druhů: tabulka v [seznamSoucastek.md](seznamSoucastek.md).
 
@@ -150,6 +188,7 @@ Deska: 2 vrstvy, 100 × 100 mm, 1,6 mm. Všechny signálové sítě propojené n
 - USB-C.
 
 ## Zbývá
+- Po výrobě: změřit odchylku kmitočtu krystalu (případně upravit C_X1/C_X2) a ověřit anténu (RSSI, případně síťový analyzátor a π-článek C_ANT1/C_ANT2).
 - Krabička: otvor pro páčku SW1, otvor pro JST u horního okraje, vstup vodičů do J3 na levém okraji, hmatníky SW2/SW4, popis patice ZIF na víku.
 - Varování u vysokonapěťové zóny a na víku („J3 max 250 V, ZIF max 50 V“).
 - Ochranný lak na vysokonapěťovou zónu, nylonové šrouby a sloupky.
