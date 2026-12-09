@@ -17,7 +17,7 @@ Economic PCBA dnes osadí i vývodové (THT) díly z knihovny JLC, pokud jsou v 
 | Součástka | Kdo osadí | Proč / jak |
 |---|---|---|
 | U8 ESP32-S3FN8 (C2913196) + krystal, RF díly | JLC | Od 11. kola čip místo modulu (moduly ESP32-S3 jsou u JLC „Standard Only“). Čip je „Economic and Standard“, 9. 12. 6 123 ks skladem. |
-| J2 patice ZIF CONNFLY DS1044-140G | **ručně** | JLC ji nemá v knihovně (TME). |
+| J2 patice ZIF CONNFLY DS1044-140G | **ručně** | JLC ji nemá v knihovně (TME). Pájet pákou vpravo, k popisku „páka“ na potisku. |
 | PTC_1–3 B59907A0120A062 | JLC po pre-orderu | U JLC 0 ks skladem; pre-order ≈ 27 dní, min. 30 ks (≈ 9 USD). Bez pre-orderu ručně (Farnell, DigiKey). |
 | J3 svorkovnice KF301-5.0-3P (C474882) | JLC (THT) | Skladem, malý příplatek za vývod. |
 | BAT konektor PH 2,0 mm (C53055418) | JLC | Náhrada vyprodaného JST S2B-PH-SM4-TB, stejné plošky. |
@@ -80,6 +80,7 @@ Rozmístění i vedení spojů je hotové. EasyEDA neukazuje žádný nepropojen
 ### Součástky blízko okraje
 JLC v podmínkách osazení chce ≥ 2,5 mm od těla součástky k okraji.
 - USB-C přesahuje horní okraj o 0,8 mm a páčka vypínače SW1 o ≈ 1 mm (záměrně, kvůli krabičce).
+- Svorkovnice J3 přesahuje levý okraj o 0,4 mm (vstup vodičů ven, místo pro patici ZIF vedle ní).
 - Anténa na DPS je 1,05 mm od horního okraje (měď antény, ne součástka); U8 je ≈ 10 mm od pravého okraje.
 - K_BAT1 0,43 mm, čelo BAT ≈ 1,5 mm, J_DISP 0,80 mm, SW3 0,95 mm, R_SENSE1 1,0 mm, LED1 1,5 mm, RPD_1/C_PWM1 1,6 mm, RB_n_3 1,8 mm, SW2/SW4 ≈ 3 mm.
 - Economic PCBA uvádí technologické okraje jako „nejsou nutné“. Pokud je JLC při kontrole bude chtít, přijměte jejich okraje nebo panelizaci (USB-C a SW1 potřebují mezeru v horním okraji).

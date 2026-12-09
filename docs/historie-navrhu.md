@@ -2,6 +2,16 @@
 
 Záloha stavu před opravami: projekt `maturitni_projekt záloha`. Aktuální rozsahy a přesnost jsou v [funkce.md](funkce.md), kontrola vyrobitelnosti v [vyroba.md](vyroba.md).
 
+## 12. kolo (9. 12. 2026) – patice ZIF podle skutečných rozměrů
+
+Patice CONNFLY DS1044-140G má tělo 32,6 × 14,9 mm (od krajního sloupce vývodů 6,82 mm, na straně páky 10,54 mm). Footprint DIP-14 ho nezobrazoval a na původním místě tělo zasahovalo do svorkovnice J3 a k montážnímu otvoru M3. Zapojení se nezměnilo.
+- J2 posunuta o +3,5 mm (vývody x = 14,88–30,12 mm), páka vpravo ke K_BAT1. Tělo zabírá x = 8,06–40,66 mm, y = 83,55–98,45 mm.
+- J3 posunuta o −1,0 mm (vývody x = 3,3 mm), tělo přesahuje levý okraj o 0,4 mm. Mezera mezi tělem J3 a tělem patice je 0,76 mm, mezi tělem patice a hlavou šroubu M3 ≈ 1,8 mm.
+- K_BAT1 posunuto o +1,0 mm, mezera mezi tělem patice a ploškami relé 0,64 mm. Spoje VBAT, KBAT_M_1, KBAT_D_1 a BAT_1 dál končí uvnitř plošek.
+- Spoje TERM_1/2/3 pod paticí nakreslené znovu se stejnou vzájemnou geometrií, spoje k J3 prodloužené. TERM_2 vede k pinu 1 zprava, aby zůstalo ≥ 2 mm od TERM_3.
+- Potisk: obrys skutečného těla patice s popiskem „páka“, popisky sloupců patice posunuté s ní. T1–T3 jsou i na spodním potisku (T2 a T3 na horní straně zakryje tělo patice). Označení K_BAT1 přesunuto do obrysu relé.
+- Ověřeno: 0 ratsnest, DRC 145 se stejným seznamem hlášení jako před změnou (žádné nové).
+
 ## 11. kolo (9. 12. 2026) – ESP32-S3 jako čip, anténa na DPS
 
 Cíl: celou desku kromě patice ZIF osadí JLCPCB v Economic PCBA. Moduly ESP32-S3 jsou u JLC „Standard Only“, samotný čip ne. Schéma (listy 2 a 3) i DPS uložené, „Update PCB“ proveden, 178 součástek.

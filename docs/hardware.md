@@ -175,16 +175,18 @@ Rozložení jako u testeru LCR-T7 (K = T1, A = T2):
 - Dvouvývodové součástky (R, C, L, diody) mezi K a A.
 - **U_GS(th) MOSFETu / U_GE(th) IGBT:** hradlo + drain (kolektor) na K, source (emitor) na A, režim 24 V. Platí pro N-kanál; P-kanál obráceně (source na K, hradlo + drain na A).
 - Patice je dimenzovaná jen na **50 V**. Vyšší napětí a měřicí hroty patří do J3.
+- Tělo patice má 32,6 × 14,9 mm a na straně páky přesahuje krajní sloupec vývodů o 10,54 mm (na druhé straně o 6,82 mm). Na horním potisku je obrys skutečného těla.
+- **Páka musí být vpravo**, u relé K_BAT1 (na potisku „páka“). Obráceně by tělo zasahovalo do svorkovnice J3.
 
 **Role svorek:**
 - T1 (K) = kolektor / drain / anoda / plus
 - T2 (A) = emitor / source / katoda / minus
 - T3 = báze / hradlo
 
-## Šroubovací svorkovnice J3 (KF301-5.0-3P, pájí se ručně)
+## Šroubovací svorkovnice J3 (KF301-5.0-3P, osadí JLC)
 
-- 3 × 5 mm, 250 V, na levém okraji desky, vodiče vedou ven z desky.
-- Paralelně k T1 / T2 / T3 (shora dolů), na potisku „T1 / T2 / T3“.
+- 3 × 5 mm, 250 V, na levém okraji desky, vodiče vedou ven z desky. Tělo přesahuje okraj o 0,4 mm, aby se vedle něj vešla patice ZIF.
+- Paralelně k T1 / T2 / T3 (shora dolů). Na horním potisku je jen „T1“ (T2 a T3 by zakrylo tělo patice), na spodním potisku „T1 / T2 / T3“.
 - Pro měřicí hroty a pro součástky, které se nevejdou do patice.
 
 ## Tlačítka
