@@ -12,7 +12,7 @@ Export projektu `maturitni_projekt` z EasyEDA Standard, stav 9. 12. 2026 (11. ko
 | `sch6_svorka_t1` | list 6 – svorka T1, patice ZIF, zátěž baterie |
 | `sch7_svorky_t2_t3` | list 7 – svorky T2 a T3 |
 | `pcb` | DPS 100 × 100 mm, 2 vrstvy |
-| `bom.csv` | kusovník seskupený podle čísla LCSC (178 součástek, 57 druhů), vytažený z DPS; neosazované C_ANT1/C_ANT2 v něm nejsou |
+| `bom.csv` | kusovník seskupený podle čísla LCSC (179 součástek, 57 druhů), vytažený z DPS; neosazované C_ANT1/C_ANT2 v něm nejsou |
 
 - `*.json` jsou zdrojové soubory EasyEDA Standard. Otevřou se v EasyEDA přes **Soubor → Otevřít → EasyEDA Source** (každý list schématu zvlášť).
 - `*.svg` jsou vykreslené listy a DPS pro prohlížení přímo na GitHubu.

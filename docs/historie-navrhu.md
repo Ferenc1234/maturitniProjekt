@@ -12,6 +12,14 @@ Patice CONNFLY DS1044-140G má tělo 32,6 × 14,9 mm (od krajního sloupce vývo
 - Potisk: obrys skutečného těla patice s popiskem „páka“, popisky sloupců patice posunuté s ní. T1–T3 jsou i na spodním potisku (T2 a T3 na horní straně zakryje tělo patice). Označení K_BAT1 přesunuto do obrysu relé.
 - Ověřeno: 0 ratsnest, DRC 145 se stejným seznamem hlášení jako před změnou (žádné nové).
 
+### Doplněk (10. 12. 2026) – pull-down na MUX_EN
+
+Kontrola nezávislé revize proti netlistu našla jedinou mezeru: vstup EN multiplexeru TMUX1108 neměl pull-down. IO5 nemá při resetu vnitřní pull-up ani pull-down a TMUX1108 nemá vnitřní pull-down na logických vstupech, takže EN při startu plaval. Škodu to nedělalo (multiplexer je za rozepnutými relé K_ISO), ale TI pull-down doporučuje.
+- Schéma list 3: R_MUX_PD 100 kΩ 1 % 0805 (C149504, stejný díl jako R_BTN2, RPD_1, R23–R27) z MUX_EN na GND.
+- DPS: R_MUX_PD vedle spoje MUX_EN na (61,5; 28,5) mm, ploška GND na horní zemní ploše, MUX_EN krátkým spojem 0,2 mm na existující spoj.
+- Ověřeno: 0 ratsnest, DRC 145 se stejným seznamem hlášení. Kusovník 179 součástek, 57 druhů (nový druh nepřibyl).
+- Ostatní body revize (cesta 20 V přes AIN2, Q_LOAD AO3400A, krystal s 24 nH, pull-downy relé, GPIO45, Form-C K_ISO a seznam z 2. 12.) netlist potvrdil jako vyřešené.
+
 ## 11. kolo (9. 12. 2026) – ESP32-S3 jako čip, anténa na DPS
 
 Cíl: celou desku kromě patice ZIF osadí JLCPCB v Economic PCBA. Moduly ESP32-S3 jsou u JLC „Standard Only“, samotný čip ne. Schéma (listy 2 a 3) i DPS uložené, „Update PCB“ proveden, 178 součástek.

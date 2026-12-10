@@ -1,6 +1,6 @@
 # Seznam součástek (BOM)
 
-Stav k 9. 12. 2026, vytaženo z DPS v EasyEDA (projekt `maturitni_projekt`). Celkem **178 součástek, 57 druhů** (bez neosazovaných C_ANT1/C_ANT2). Sklad JLCPCB ověřen 9. 12. 2026 (tabulka na konci).
+Stav k 10. 12. 2026, vytaženo z DPS v EasyEDA (projekt `maturitni_projekt`). Celkem **179 součástek, 57 druhů** (bez neosazovaných C_ANT1/C_ANT2). Sklad JLCPCB ověřen 9. 12. 2026 (tabulka na konci).
 
 Sloupec JLC (cena u JLCPCB Economic PCBA):
 - **Z/P** = základní nebo preferovaný díl (bez poplatku)
@@ -61,7 +61,7 @@ Anténa je vyleptaná přímo na DPS (TI AN043), nemá vlastní díl.
 | 100 kΩ 0,1 % | R4, R10, RD_1_1…RD_3_5 | 17 | RT0805BRD07100KL | C122537 | 0805 | Rozš. |
 | 1 MΩ 0,1 % | R5 | 1 | RT0805BRD071ML | C706228 | 0805 | Rozš. |
 | 10 MΩ 1 % (rozsah 10–50 MΩ) | R30 | 1 | 0603WAF1005T5E | C7250 | 0603 | Z/P |
-| 100 kΩ 1 % | R6, R7, R15, R23–R28, RPD_1, R_BTN2, RDIS_1_1…RDIS_3_6 | 29 | 0805W8F1003T5E | C149504 | 0805 | Z/P |
+| 100 kΩ 1 % | R6, R7, R15, R23–R28, RPD_1, R_BTN2, R_MUX_PD, RDIS_1_1…RDIS_3_6 | 30 | 0805W8F1003T5E | C149504 | 0805 | Z/P |
 | 39 kΩ 1 % | R21 | 1 | 0805W8F3902T5E | C25826 | 0805 | Z/P |
 | 10 kΩ 1 % | R9, R16, R17, R22, R29, R_BAT_PD1, R_ISO_PD1–3, R_PWM_1, R_PWM_B, R_DSCL, R_DSDA | 13 | 0805W8F1002T5E | C17414 | 0805 | Z/P |
 | 5,1 kΩ 1 % | R13, R14 | 2 | 0805W8F5101T5E | C27834 | 0805 | Z/P |

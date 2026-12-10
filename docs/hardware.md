@@ -38,7 +38,7 @@ Od 11. kola je na desce samotný čip **ESP32-S3FN8** (QFN-56), ne modul. GPIO j
 | IO1 / IO2 / IO9 | 6 / 7 / 14 | ADC_1 / ADC_2 / ADC_3 | napětí na svorkách T1/T2/T3 (1 : 168), ADC1 |
 | IO3 | 8 | LED_STAT | stavová LED, aktivní v H |
 | IO4 | 9 | PWM_B | buzení báze/hradla |
-| IO5 | 10 | MUX_EN | povolení TMUX1108 |
+| IO5 | 10 | MUX_EN | povolení TMUX1108, pull-down R_MUX_PD 100 kΩ |
 | IO6 | 11 | VBAT_SENSE | ADC |
 | IO7 | 12 | VBUS_DET | ADC |
 | IO8 | 13 | BASE_DRV | ADC, kontrola buzení báze |
@@ -64,7 +64,7 @@ Od 11. kola je na desce samotný čip **ESP32-S3FN8** (QFN-56), ne modul. GPIO j
 
 - Nezapojené: IO15 (pin 21) a IO46 (pin 52, strapping pin), nejsou vyvedené na konektor. Piny 28 a 30–35 (IO26–IO32) používá flash uvnitř pouzdra.
 - IO39–IO42 jsou zároveň piny JTAG. Ladí se přes USB (USB-Serial-JTAG), takže je firmware může používat jako běžné GPIO.
-- Všechny výstupy pro relé a spínače mají pull-down, takže po zapnutí je vše rozepnuté.
+- Všechny výstupy pro relé a spínače mají pull-down, takže po zapnutí je vše rozepnuté. Relé a spínače mají 10 kΩ, povolení multiplexeru (MUX_EN) 100 kΩ: IO5 nemá při resetu žádný vnitřní pull-up ani pull-down a TMUX1108 nemá vnitřní pull-down na EN.
 
 ## ESP32-S3FN8 – napájení, krystal a anténa
 
@@ -107,7 +107,7 @@ Zapojení podle *ESP32-S3 Hardware Design Guidelines* (Espressif):
 | 110 | S7 | 10 | LC_NODE (L/C oscilátor) |
 | 111 | S8 | 9 | nezapojeno (otevřený kanál) |
 
-Adresa 000 už není „nic“. Klidový stav je MUX_EN = 0, otevřený kanál je S6 nebo S8.
+Adresa 000 už není „nic“. Klidový stav je MUX_EN = 0 (drží ho i R_MUX_PD 100 kΩ, než firmware nastaví IO5), otevřený kanál je S6 nebo S8.
 
 **Měření odporu:**
 - `TEST_2V5` (buffer reference) → R_ref → MEASURE_HIGH → svorka T1 → součástka → T2 → GND.

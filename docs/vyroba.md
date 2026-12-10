@@ -4,7 +4,7 @@
 - 100 × 100 mm, 2 vrstvy, 1,6 mm, součástky **jen na horní straně**.
 - Osazení: **JLCPCB Economic PCBA** (jednostranné SMD).
 - Kromě patice ZIF a šroubovací svorkovnice je všechno SMD.
-- 178 součástek (C_ANT1/C_ANT2 se neosazují), 4 montážní otvory M3 (Ø 3,2 mm, neprokovené) v rozích.
+- 179 součástek (C_ANT1/C_ANT2 se neosazují), 4 montážní otvory M3 (Ø 3,2 mm, neprokovené) v rozích.
 
 ## Podklady pro výrobu
 - Gerber, BOM a osazovací soubor se generují v EasyEDA (Fabrication → PCB Fabrication File / BOM / Pick and Place), nebo se objednává rovnou z EasyEDA u JLCPCB.
