@@ -2,6 +2,45 @@
 
 Záloha stavu před opravami: projekt `maturitni_projekt záloha`. Aktuální rozsahy a přesnost jsou v [funkce.md](funkce.md), kontrola vyrobitelnosti v [vyroba.md](vyroba.md).
 
+## 13. kolo (10. 12. 2026) – opravy po kontrole desky před objednáním
+
+Pět nezávislých kontrol (zapojení, rozvržení a výroba, osazení a kusovník, mechanika, bezpečnost VN). Každé nalezené hlášení bylo ověřeno proti `pcb.json`, netlistu nebo datasheetu, falešná hlášení vypadla. Měřicí obvody a jejich přesnost se nezměnily. Schéma i DPS uložené, „Import Changes“ nehlásí žádnou změnu sítí.
+
+**Musí se opravit (opraveno)**
+- **Vývod 3 relé K_BAT1** je rozpínací kontakt, v klidu spojený s TERM_1. Neměl síť, takže ho DRC nehlídalo, a zemní polygon k němu měl 0,2 mm (až 400 V přes 0,2 mm). Teď má síť KBAT_NC_1 ve třídě HV a polygon je od něj ≥ 2,5 mm. Dřívější „výjimka 1,74 mm“ v dokumentaci byla chybná.
+- **Středová ploška U8:** vedle 9 prokovů footprintu tam bylo 9 prokovů desky v jiné mřížce, jeden pár splýval a 8 se překrývalo (otvor přes otvor). Prokovy desky smazány, nejmenší vzdálenost otvor–otvor je teď 0,462 mm.
+- **Patice J2** měla zapnuté „Add into BOM“ s číslem „DS1044-140G“, JLC by hledal díl. Vypnuto.
+- **PTC_1–3** (C3760583) má JLC 0 ks: pájí se ručně, „Add into BOM“ vypnuté.
+
+**Schéma**
+- List 1: ochrana USB – U11 USBLC6-2SC6 (C7519) na D+/D− a VBUS, D5 SMF5.0A (C151296) na VBUS; C23 10 µF (C15850) na vstupu AP2112K (dřív nejbližší kondenzátor 22 mm daleko).
+- List 2: R32/R33 22 Ω (C25092) v sérii s D+/D− (sítě USB_DP_ESP/USB_DN_ESP na straně ESP32); R31 10 kΩ pull-up na BOOT (spoj vede ≈ 146 mm podél okraje); C24 10 µF před L_VDD (doporučení Espressifu, dřív nejbližší 26 mm); LED1 přejmenována na NCD0805R1 (skutečný díl C84256).
+- List 4: D4 1N4148W (C7420318) z OUT na IN LM317L, aby regulátor nedostal závěrné napětí.
+- List 5: C25 100 nF (C1525) přímo u napájení TLV3201 (C19 je 7,8 mm a 2 prokovy daleko a nemá kam se posunout).
+- List 6: síť KBAT_NC_1, smazané zbytky starých spojů MEASURE_HIGH/GND u J2, poznámka „VN se nikdy nespíná: K_ISO jen při |U| ≤ 0,2 V (nejdřív K_ISO2), K_BAT jen ≤ 15 V“ místo starého pravidla 3 V.
+
+**DPS**
+- Nová třída HVM (1,5 mm) pro uzly rozpojených kontaktů KISO_M_n a KBAT_M_1 (dřív v HVC s 1,0 mm).
+- Výřezy zemního polygonu u HV plošek relé (horní vrstva) a u J3.1 (obě vrstvy): HV ↔ polygon ≥ 2,5 mm na horní a ≥ 3,0 mm na spodní vrstvě (IPC pro holou měď).
+- Otvory patice J2 0,9 → 1,0 mm (rozměr vývodů není v datasheetu jistý), ploška 1,6 mm, mezikruží 0,30 mm.
+- Step-up: D2 a C13 otočené o 180°, smyčka SW → D2 → C13 → GND je kratší.
+- Q_LOAD1: měděná plocha 2,2 × 3,2 mm na drainu (BAT_1). TP4056: 4 prokovy ve středové plošce. Kelvinovo připojení ISENSE_1 přímo z plošky R_SENSE1.
+- Spoje sítí třídy POWER 0,5 mm a prokovy 0,8/0,4 mm; přetrasované +24V, MSR_2 a BAT_1; 11 nových zemních prošívacích prokovů.
+- Nové díly: U11 a D5 u USB-C, R32/R33 u U8, C23 u U10, C24 u L_VDD, C25 u U6, D4 u U9, R31 u dolního okraje.
+- Potisk: 10 označení, která se překrývala (hlavně kolem U8), posunutá; označení nových dílů mimo plošky a prokovy; označení RF dílů (C_ANT1/2, R_ANT, L_VDD, L_XTAL, C_RF1/2, C_VDD2, C_VDDA1/2) a C25 skrytá (není místo); „páka“ (patkové písmo) → „paka“ (čárové písmo, JLC ho vytiskne); LED1: odstraněna zavádějící čárka, katodu ukazuje zkosení (ploška 1, GND); popisek „PWR“ přesunut pod SW1 (ležel pod novým U11).
+
+**Ověřeno**
+- 0 ratsnest ve všech 152 sítích. Netlist proti 12. kolu: jen nové díly, KBAT_NC_1, D4_1 (U9 OUT, R18) a USB_DP_ESP/USB_DN_ESP (U8).
+- DRC 145 se stejnými kategoriemi jako dřív (ploška–ploška 70, spoj–ploška 55, spoj–spoj 14, prokov–ploška 4, spoj–prokov 2), žádné nové hlášení.
+- Mezery: nejmenší 0,153 mm, otvor prokovu → cizí měď 0,31 mm, otvor–otvor 0,462 mm, měď → okraj 0,40 mm. Žádné označení na plošce ani na jiném textu.
+- Kusovník 188 součástek, 60 druhů. Rozšířených dílů osazovaných JLC 29 (≈ 89 USD za podavače).
+
+**Neopraveno (vědomě)**
+- C16 (REF_NR u REF5025) zůstává dál od reference, vedle U3 není místo.
+- RF spoj k anténě má ≈ 67 Ω místo 50 Ω: je krátký (≈ 8 mm) a na DPS jsou plošky π-článku C_ANT1/C_ANT2 pro doladění.
+- Můstky masky u U8 a USB-C ≈ 0,1 mm: objednat zelenou masku.
+- Prokov u U2.3 se s ploškou překrývá o 0,06 mm (stejná síť), nechán.
+
 ## 12. kolo (9. 12. 2026) – patice ZIF podle skutečných rozměrů
 
 Patice CONNFLY DS1044-140G má tělo 32,6 × 14,9 mm (od krajního sloupce vývodů 6,82 mm, na straně páky 10,54 mm). Footprint DIP-14 ho nezobrazoval a na původním místě tělo zasahovalo do svorkovnice J3 a k montážnímu otvoru M3. Zapojení se nezměnilo.
@@ -206,10 +245,13 @@ Deska: 2 vrstvy, 100 × 100 mm, 1,6 mm. Všechny signálové sítě propojené n
 - USB-C.
 
 ## Zbývá
+- Objednávku u JLC vytvořit znovu z EasyEDA (nové díly, J2 a PTC mimo BOM), maska zelená.
+- Koupit 6 × PTC TDK B59907A0120A062 (RS, Farnell, DigiKey) a 2 × patici ZIF DS1044-140G (TME), zapájet ručně.
 - Po výrobě: změřit odchylku kmitočtu krystalu (případně upravit C_X1/C_X2) a ověřit anténu (RSSI, případně síťový analyzátor a π-článek C_ANT1/C_ANT2).
-- Krabička: otvor pro páčku SW1, otvor pro JST u horního okraje, vstup vodičů do J3 na levém okraji, hmatníky SW2/SW4, popis patice ZIF na víku.
+- Krabička (podrobně v [vyroba.md](vyroba.md)): ztenčená stěna u páčky SW1, kapsa pro USB-C a pro zástrčku článku, vstup vodičů do J3 na levém okraji, hmatníky SW2/SW4, popis patice ZIF na víku, nylonové šrouby.
 - Varování u vysokonapěťové zóny a na víku („J3 max 250 V, ZIF max 50 V“).
-- Ochranný lak na vysokonapěťovou zónu, nylonové šrouby a sloupky.
+- Ochranný lak na vysokonapěťovou zónu (patice ZIF má mezi ploškami 0,94 mm).
 - Součástky u okraje: potvrdit při kontrole JLC; zkontrolovat K_BAT1 (0,4 mm od dolního okraje) vůči krabičce.
-- Před objednáním znovu ověřit sklad JLC: relé C5829646, TLV3201 C133590, cívka C168038, svorkovnice C474882.
+- Před objednáním znovu ověřit sklad JLC: relé C5829646, TLV3201 C133590, cívka C168038, svorkovnice C474882, USBLC6-2SC6 C7519.
+- Firmware: pravidla z 13. kola (krátká okna relé, U_DRV u každého bodu hFE, kalibrace napěťového zisku, doběh proudu velkých cívek přes S7, IO39 bez pull-upu) jsou v [firmware.md](firmware.md).
 - Rozhodnout o buzení hradla tyristorů (R_B3 → 470 Ω) – zatím neprovedeno, viz 9. kolo.

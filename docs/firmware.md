@@ -5,6 +5,8 @@ Hardware je bezpečný jen tehdy, když firmware dodržuje tato pravidla. Názvy
 ## 1. Bezpečnost (vždy, před každým měřením)
 
 1. **Po startu** jsou všechna relé rozepnutá (pull-downy), 24 V je vypnuté a multiplexer zakázaný (MUX_EN = 0).
+   - IO39 (BTN2) nastav bez vnitřního pull-upu: tlačítko má vnější pull-down 100 kΩ a je aktivní v H (pin JTAG může mít po resetu pull-up zapnutý).
+   - Nezapojenému IO15 zapni vnitřní pull-down (nebo ho nastav jako výstup v L).
 2. **Předtest svorek** (všechna K_ISO a K_BAT rozepnutá):
    - Opakovaně čti ADC_1/2/3 aspoň 40 ms (zachytí i střídavé napětí). Napětí na svorce = U_ADC × 168.
    - Záporné napětí se čte jako 0 V.
@@ -22,10 +24,12 @@ Hardware je bezpečný jen tehdy, když firmware dodržuje tato pravidla. Názvy
 5. **K_BAT** (zátěž baterie) spínej jen s **plusem na T1 a napětím ≤ 15 V ověřeným po připojení**: po vstupní sekvenci pro baterie, nebo u kondenzátoru, který nabil sám tester při měření ESR. Nikdy nespínej K_ISO a K_BAT stejné svorky současně. Výjimkou je měření baterie a ESR (kapitola 3), kdy K_ISO1 snímá napětí a K_BAT1 nese zátěž.
 6. **Nabitá součástka (> 0,2 V):** zobraz varování, rozsviť LED a počkej, až vybíjení (≈ 270 kΩ na svorce) sníží napětí pod 0,2 V. Ukazuj odpočet.
 7. **K2** přepínej jen při rozepnutém K_ISO1: rozepnout K_ISO1 → počkat → zkontrolovat napětí → přepnout K2 → sepnout K_ISO1. K_ISO drž sepnuté jen po dobu převodu.
+   - Ochrana do 400 V platí jen s rozepnutými relé. Při měření v několika krocích (série bodů hFE, delší nabíjení) mezi kroky K_ISO rozepni a znovu zkontroluj napětí svorek (body 2–4).
 8. **Je připojené USB (VBUS_DET)?** Měření blokuj, protože nabíječka spojuje zem testeru s ochranným vodičem.
 9. Wi-Fi/BT jsou při měření vypnuté a zapínají se až po něm.
 10. Konzole přes **USB-CDC**, ne UART0 (jeho piny budí displej).
 11. **Multiplexer:** adresa 000 připojuje R30 10 MΩ. Když nemá být připojeno nic, drž MUX_EN = 0, nebo použij otevřený kanál S6 (101) / S8 (111).
+12. **Cívky relé** jsou na VBAT. Plný článek (4,2 V) je 140 % jmenovitého napětí cívky 3 V, takže relé drž sepnutá jen nezbytně dlouho a dlouhé měření rozděl (zahřívání cívky).
 
 ## 2. Kalibrace
 
@@ -38,7 +42,8 @@ Hardware je bezpečný jen tehdy, když firmware dodržuje tato pravidla. Názvy
 | LC | f₀ bez součástky a f₁ s připnutým C21 (1 nF) → C₀ a L₂ | před měřením C/L |
 | Rozptylová C | otevřené svorky → odečíst | před měřením C |
 | Zdroj proudu 24 V | přesný rezistor (např. 1 kΩ) v režimu 24 V → I_zdroj ≈ 5,7 mA | jednou |
-| U_DRV (buzení báze) | K_ISO3 rozepnuto → AIN3 změří BASE_DRV pro několik střid PWM | jednou / při startu |
+| U_DRV (buzení báze) | K_ISO3 rozepnuto → AIN3 změří BASE_DRV pro několik střid PWM | jednou / při startu, u hFE před a po každém bodu |
+| Napěťový zisk (AIN0, AIN2 přes dělič) | přesný zdroj napětí (např. 2,000 V a 10,00 V) na T1–T2 → korekce zisku obou cest | jednou (NVS); bez ní je napětí jen ±0,1–0,2 % |
 | Kontakty zátěže (ESR, R_i) | zkratované svorky, puls přes K_BAT1 → odpor zpětné cesty | před měřením ESR / R_i |
 
 ## 3. Měřicí postupy
@@ -93,6 +98,7 @@ Plus na T1, minus na T2 (stejně jako u baterie).
 - **Velké (≳ 1–2 H):** skok 2,5 V přes 1 kΩ (S2), AIN0 na 2000 SPS.
   - Prolož průběh časovou konstantou τ = L / (R_ref,ef + R_k + R_L) (R_ref,ef rozsahu 1 kΩ). R_L plyne z ustálené hodnoty.
   - Přesnost ~±10 %. Rozsah 10 mH – 1 H je jen orientační.
+  - Před rozpojením nejdřív přepni multiplexer z S2 na S7: proud cívky doběhne přes L2 (22 µH) do země. K_ISO rozepni až potom, jinak indukční špička na kontaktech a na vstupech jádra.
 
 ### Dioda, LED, Zenerova dioda
 - **Do 2,4 V:** rozsah 1k nebo 10k, AIN0 = Vf. Anoda na T1 (K).
@@ -112,14 +118,15 @@ Plus na T1, minus na T2 (stejně jako u baterie).
   - I_E = (U_t − U_AIN0) / R_ref,ef
   - I_C = I_E − I_B, hFE = I_C / I_B
 - Znaménko I_B zároveň kontroluje typ: když vyjde záporné, je tranzistor jiného typu nebo otočený.
+- U_DRV změř přes AIN3 (K_ISO3 rozepnuté) před a po každém bodu hFE. Chyba 0,1 mV v U_DRV je při R_B3 = 1 kΩ chyba 0,1 µA v I_B, tj. 1 % při I_B = 10 µA; proto ±2–5 % platí jen pro I_B ≳ 10 µA.
 - Typ a orientaci pozná firmware z diodových testů B-E a B-C. Když je součástka otočená, vyzve k otočení.
 
 ### MOSFET
 - **Logic-level:** N-kanál D-G-S = T1-T3-T2, rampa U_GS z PWM, prah při zvoleném I_D. P-kanál S-G-D = T1-T3-T2, hradlo se budí pod source (|U_GS| nejvýš ≈ 2,5 V).
-- **U_GS(th) do ~20 V:** v patici hradlo + drain na K, source na A, režim 24 V, U_GS = AIN2 × 11 při ≈ 5,7 mA.
+- **U_GS(th) do ~18 V:** v patici hradlo + drain na K, source na A, režim 24 V, U_GS = AIN2 × 11 při ≈ 5,7 mA.
   - Platí pro **N-kanál**. P-kanál se zasouvá obráceně: **source na K, hradlo + drain na A**; pak je napětí na K rovno |U_GS(th)|. Zasunutý jako N-kanál by vedl substrátovou diodou a firmware by změřil jen její úbytek (≈ 0,6 V) → takový výsledek označ jako „dioda / zkontroluj orientaci“.
   - Tento režim spouštěj jen po výslovném výběru uživatelem a s obrázkem orientace.
-  - Při špatném zasunutí by hradlo logic-level MOSFETu dostalo až 20 V.
+  - Při špatném zasunutí by hradlo logic-level MOSFETu dostalo až ≈ 20–22 V (napětí naprázdno zdroje proudu).
 
 ### IGBT
 - U_GE(th): hradlo + kolektor na K, emitor na A, režim 24 V, stejně jako U_GS(th) MOSFETu.
@@ -128,7 +135,7 @@ Plus na T1, minus na T2 (stejně jako u baterie).
 
 ### Tyristor / triak (citlivé typy)
 Anoda (MT2) na T1, katoda (MT1) na T2, hradlo na T3, režim 24 V:
-1. Bez hradla musí blokovat (T1 ≈ 20 V).
+1. Bez hradla musí blokovat (T1 ≈ 20–22 V, napětí naprázdno).
 2. Puls na hradlo (BASE_DRV, max ≈ 2,4 mA) → T1 klesne na ~1 V.
 3. Hradlo vypnout: pokud zůstane sepnutý, přidržení je v pořádku.
 4. Vypnout přes K2.

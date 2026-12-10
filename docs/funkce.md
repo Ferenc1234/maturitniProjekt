@@ -34,7 +34,7 @@ Funkce označené **(FW)** nepotřebují žádný hardware navíc, jen firmware.
 
 ### 1.4 24V modul (Zenerovy diody, LED, tyristory, U_GS(th))
 - [x] Step-up **MT3608** → 24 V (zapíná ho IO47).
-- [x] Zdroj proudu **LM317L** s R18 = 220 Ω → **≈ 5,7 mA**.
+- [x] Zdroj proudu **LM317L** s R18 = 220 Ω → **≈ 5,7 mA**, napětí naprázdno ≈ 20–22 V, proud drží do ≈ 18 V na součástce.
 - [x] Dělič **100 kΩ / 10 kΩ (0,1 %)** → AIN2 (21 V → 1,9 V).
 - [x] Relé K2 odpojí 24V větev od 3,3V jádra. V klidu je svorka T1 na měřicím jádru, po sepnutí na zdroji proudu.
 
@@ -42,7 +42,7 @@ Funkce označené **(FW)** nepotřebují žádný hardware navíc, jen firmware.
 - [x] Buzení báze/hradla: PWM (IO4) → RC 10 kΩ / 1 µF → sledovač OPA2333 (polovina B) → **R_B = 1 kΩ (0,1 %)** → T3. Vstup AIN3 měří napětí přímo na bázi/hradle.
 - [x] Proud báze/hradla až ≈ 2,4 mA (stačí pro citlivé tyristory a triaky). Napětí hradla 0–3,3 V.
 - [x] Patice ZIF-14 v rozložení jako **LCR-T7**: horní řada `1 2 3 1 2 3 2`, dolní řada `K K A 1 2 3 3` (K = T1, A = T2).
-- [x] **U_GS(th) MOSFETu až do ~20 V:** N-kanál hradlo + drain na K, source na A; P-kanál obráceně (source na K, hradlo + drain na A); režim 24 V.
+- [x] **U_GS(th) MOSFETu až do ~18 V:** N-kanál hradlo + drain na K, source na A; P-kanál obráceně (source na K, hradlo + drain na A); režim 24 V.
 - [x] **IGBT:** U_GE(th) stejně jako u MOSFETu (G + C na K, E na A) a dioda v pouzdře (FW). IGBT od MOSFETu firmware spolehlivě nerozliší, typ volí uživatel.
 
 ### 1.6 Tester baterií
@@ -52,15 +52,17 @@ Funkce označené **(FW)** nepotřebují žádný hardware navíc, jen firmware.
 
 ### 1.7 Ochrana svorek (×3, nezávisle)
 - [x] V klidu je každá svorka odpojená od měřicího jádra relé **HFD3/3-SR**:
-  - v cestě jsou dva rozpojené kontakty v sérii (2 × 1000 VAC),
+  - v cestě jsou dva rozpojené kontakty v sérii (rozpojený kontakt má podle datasheetu izolační pevnost 1000 VAC; dva v sérii dávají rezervu, ne zaručených 2000 VAC),
   - mezi cívkou a kontakty je izolace 2000 VAC.
 - [x] V klidu je na svorce jen **snímací dělič**: PTC B59907A0120A062 → 5 × 100 kΩ → 3 × 1 kΩ (1 : 168, 400 V → 2,38 V). Za ním je 2 × 4,7 kΩ, 10 nF a svorková dioda BAT54S → ADC ESP32.
 - [x] **Vybíjení** 6 × 100 kΩ (600 kΩ) na každé svorce.
+- [x] Ochrana do 400 V platí jen **při rozepnutých relé**. Sepnuté K_ISO připojí svorku k měřicímu jádru, které snese jen pár voltů; proto firmware spíná relé až po kontrole napětí a drží je sepnutá jen po dobu měření.
 - [x] Firmware připne měřicí jádro jen k pasivní součástce: všechny svorky ≤ 0,2 V a postupně (nejdřív T2 na měřicí zem, znovu kontrola napětí T1/T3, pak T1/T3). Plovoucí zdroj se při předtestu rozdělí na ±U/2, proto nestačí kontrola jednotlivých svorek. Baterie do 15 V (plus na T1) mají vlastní vstupní sekvenci, viz [firmware.md](firmware.md).
 - [x] **Šroubovací svorkovnice J3** (3 × 5 mm, 250 V) pro měřicí hroty, paralelně k T1/T2/T3. Patice ZIF snese jen 50 V, a protože je paralelně, vidí stejné napětí.
 
 ### 1.8 Napájení, rozhraní, signalizace
 - [x] Li-Pol 1S (JST-PH), nabíječka **TP4056** (400 mA) přes **USB-C**, LDO **AP2112K-3.3**, vypínač na EN.
+- [x] Ochrana USB: ESD dioda USBLC6-2SC6 na D+/D−/VBUS, TVS SMF5.0A na VBUS, 22 Ω v sérii s D+/D−.
 - [x] Vypínač a konektor článku míří ven z desky (krabička z 3D tiskárny).
 - [x] Měření napětí baterie (IO6) a detekce USB (IO7, analogově).
 - [x] Nativní USB ESP32 (programování, data do PC).
@@ -72,7 +74,7 @@ Funkce označené **(FW)** nepotřebují žádný hardware navíc, jen firmware.
 
 ## 2. Měřicí rozsahy a očekávaná přesnost
 
-Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný rezistor, kalibrační C21, proud 24V zdroje) a nulování (otevřené / zkratované svorky) před měřením.
+Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný rezistor, kalibrační C21, proud 24V zdroje, napěťový zisk přesným zdrojem napětí) a nulování (otevřené / zkratované svorky) před měřením. Bez kalibrace napěťového zisku je přesnost napětí dána tolerancí REF5025 a děliče (≈ ±0,1–0,2 %).
 
 | Součástka | Rozsah | Přesnost |
 |---|---|---|
@@ -89,16 +91,16 @@ Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný
 | | 1 – 10 mH | ~±10 % |
 | | ≳ 1–2 H (časová konstanta RL, FW) | ~±10 % |
 | Diody, červené/žluté/zelené LED | Vf do 2,4 V (0,2–2 mA) | ±1 mV |
-| Zenerovy diody, modré/bílé LED | 1 – 20 V při ≈ 5,7 mA | ±0,1–0,2 % |
-| Bipolární tranzistory | hFE při I_C 0,1–2,5 mA, U_CE ≤ 2,5 V | ±2–5 % |
-| MOSFET N/P | typ, substrátová dioda, spínání, U_GS(th) do ~20 V | ±5 mV / ±0,2 % |
-| IGBT (FW) | U_GE(th) do ~20 V, dioda v pouzdře | ±0,2 % |
+| Zenerovy diody, modré/bílé LED | 1 – 18 V při ≈ 5,7 mA | ±0,1–0,2 % |
+| Bipolární tranzistory | hFE při I_C 0,1–2,5 mA, U_CE ≤ 2,5 V | ±2–5 % při I_B ≳ 10 µA, při menším proudu báze hůř |
+| MOSFET N/P | typ, substrátová dioda, spínání, U_GS(th) do ~18 V | ±5 mV / ±0,2 % |
+| IGBT (FW) | U_GE(th) do ~18 V, dioda v pouzdře | ±0,2 % |
 | JFET | I_DSS | ±1 % |
 | Citlivé tyristory a triaky | spouštění (hradlo ≈ 2,4 mA) + přidržení při ≈ 5,7 mA | dobrý / vadný, typ |
-| Baterie | napětí 0,5–15 V | ±0,05–0,1 % |
+| Baterie | napětí 0,5–15 V | ±0,05–0,1 % (po kalibraci zisku) |
 | | vnitřní odpor | ±(2 % + 30 mΩ) |
 | | orientační kapacita (test 2–5 s) | ±20–30 % |
-| Stejnosměrné napětí na svorkách | do 15 V | ±0,1 % |
+| Stejnosměrné napětí na svorkách | do 15 V | ±0,1 % (po kalibraci zisku) |
 | | 15–400 V DC, síť | jen hrubě, varování |
 
 **Rychlost (FW):** rychlá identifikace při vysoké rychlosti ADS1220, přesný převod (20 SPS) jen pro zobrazenou hodnotu. Cíl: < 1 s pro R/C/diodu, 1–2 s pro tranzistory.
