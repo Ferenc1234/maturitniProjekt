@@ -34,6 +34,15 @@ Pět nezávislých kontrol (zapojení, rozvržení a výroba, osazení a kusovn�
 - DRC 145 se stejnými kategoriemi jako dřív (ploška–ploška 70, spoj–ploška 55, spoj–spoj 14, prokov–ploška 4, spoj–prokov 2), žádné nové hlášení.
 - Mezery: nejmenší 0,153 mm, otvor prokovu → cizí měď 0,31 mm, otvor–otvor 0,462 mm, měď → okraj 0,40 mm. Žádné označení na plošce ani na jiném textu.
 - Kusovník 188 součástek, 60 druhů. Rozšířených dílů osazovaných JLC 29 (≈ 89 USD za podavače).
+- Žádná kolize těl součástek (190 dílů) a žádná ploška pod tělem jiné součástky.
+- Sklad JLC (10. 12. večer): všech 58 dílů je skladem alespoň 10× víc, než je potřeba.
+
+**Po 13. kole (10. 12. 2026) – ověřeno a zapsáno**
+- Programování: všechny podmínky pro nahrání přes USB jsou splněné, záložní UART0 je na J_DISP. Postup prvního nahrání je ve [firmware.md](firmware.md), kapitola 5.
+- Paměť: 8 MB flash stačí, omezením je 512 kB RAM bez PSRAM ([firmware.md](firmware.md), kapitola 6).
+- Anténa: očekávání bez doladění a postup doladění jsou v [hardware.md](hardware.md).
+- Páka patice ZIF nezasáhne relé K_BAT1 (podle výkresu CONNFLY), podrobnosti v [vyroba.md](vyroba.md).
+- Objednávka: v pokladně JLC 10. 12. zboží $151,29. Kvůli clu 3 € platnému od 1. 7. 2026 je výhodnější doprava DDP než IOSS; kupóny a další úspory jsou ve [vyroba.md](vyroba.md).
 
 **Neopraveno (vědomě)**
 - C16 (REF_NR u REF5025) zůstává dál od reference, vedle U3 není místo.
@@ -245,7 +254,7 @@ Deska: 2 vrstvy, 100 × 100 mm, 1,6 mm. Všechny signálové sítě propojené n
 - USB-C.
 
 ## Zbývá
-- Objednávku u JLC vytvořit znovu z EasyEDA (nové díly, J2 a PTC mimo BOM), maska zelená.
+- Objednávku u JLC vytvořit znovu z EasyEDA (nové díly, J2 a PTC mimo BOM): maska zelená, doprava FedEx nebo DHL Express (DDP), kupón PCBA $20 (podrobně ve [vyroba.md](vyroba.md)).
 - Koupit 6 × PTC TDK B59907A0120A062 (RS, Farnell, DigiKey) a 2 × patici ZIF DS1044-140G (TME), zapájet ručně.
 - Po výrobě: změřit odchylku kmitočtu krystalu (případně upravit C_X1/C_X2) a ověřit anténu (RSSI, případně síťový analyzátor a π-článek C_ANT1/C_ANT2).
 - Krabička (podrobně v [vyroba.md](vyroba.md)): ztenčená stěna u páčky SW1, kapsa pro USB-C a pro zástrčku článku, vstup vodičů do J3 na levém okraji, hmatníky SW2/SW4, popis patice ZIF na víku, nylonové šrouby.

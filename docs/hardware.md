@@ -84,6 +84,25 @@ Zapojení podle *ESP32-S3 Hardware Design Guidelines* (Espressif):
 - Krystal je hned vedle čipu (≈ 5 mm od vývodů), spoje XTAL jsou krátké a nekříží je žádný jiný signál.
 - Analogové jádro (ADS1220, REF5025, TMUX1108, OPA2333) je ≈ 20 mm pod čipem a ≈ 30 mm od antény. Wi-Fi je při měření vypnutá (viz [firmware.md](firmware.md)).
 
+**Anténa bez doladění:**
+- Anténa podle AN043 má podle TI poměr stojatých vln < 2 v celém pásmu 2,4 GHz a pásmo má rezervu. Espressif ji používá na svých modulech bez doladění pro každou desku.
+- Na této desce rezonanci trochu sníží tloušťka 1,6 mm (model TI počítá s 1 mm), krabička a velká zemní plocha. Nejspíš skončí u spodního okraje pásma.
+- Ztráta nepřizpůsobením: při −10 dB ≈ 0,5 dB, při −6 dB ≈ 1,3 dB, při −3 dB ≈ 3 dB (≈ o 30 % menší dosah ve volném prostoru). Pro přenos výsledků v místnosti nebo vedlejší místnosti to nevadí.
+- Víc než doladění rozhoduje okolí: nylonový šroub v pravém horním rohu, žádný kov (článek, displej) u antény, pár mm vzduchu ke stěně krabičky, žádná kovová krabička.
+
+**Doladění antény (po výrobě, jen když je dosah slabý):**
+- Ladicí π-článek: C_ANT1 (RF_50 → GND, paralelně s C_RF2), pozice R_ANT v sérii (místo 0 Ω jde osadit cívku nebo kondenzátor 0402) a C_ANT2 (RF_ANT → GND u antény). Přizpůsobení čipu (C_RF1, L_RF, C_RF2) zůstává podle Espressifu.
+- **Se síťovým analyzátorem** do 2,5 GHz (NanoVNA V2, LiteVNA; původní NanoVNA-H nestačí):
+  1. Ladit v hotové krabičce s článkem a displejem.
+  2. Odpájet R_ANT. Tenký koax: střed na plošku R_ANT na straně antény, stínění na zemní plošku C_ANT2. Kabel vést kolmo od antény.
+  3. Kalibrovat analyzátor na konci jeho kabelu a zpoždění přídavného koaxu odečíst (otevřený konec koaxu = jeden bod ve Smithově diagramu).
+  4. Měřit S11 v rozsahu 2,3–2,6 GHz. Cíl: lepší než −10 dB v celém pásmu 2,400–2,484 GHz. Když to platí, vrátit R_ANT 0 Ω.
+  5. Jinak odečíst impedanci při 2,44 GHz a navrhnout přizpůsobení (C_ANT2 + díl na místě R_ANT, nebo díl na místě R_ANT + C_ANT1). Typicky desetiny až jednotky pF a jednotky nH, vf díly 0402 (např. Murata).
+  6. Ověření: dočasně odpájet L_RF a C_RF2, změřit z uzlu RF_50 (to je zátěž, kterou vidí čip), pak je vrátit.
+  - Když rezonance vyjde hluboko pod pásmem, krajní možnost je zkrátit konec antény skalpelem (kmitočet stoupne), po malých krocích a s měřením.
+- **Bez analyzátoru (hrubě):** deska na pevném místě pár metrů od hotspotu telefonu, firmware průměruje RSSI ze ≈ 100 měření; porovnat s vývojovou deskou ESP32-S3 na stejném místě. Do ≈ 3 dB horší = nechat. Jinak zkoušet malé kondenzátory na C_ANT2 a nechat ten s nejlepším RSSI (údaje kolísají o 2–3 dB).
+- Nejdřív změřit odchylku kmitočtu krystalu; velká odchylka zhoršuje Wi-Fi také.
+
 ## Analogové jádro
 
 **ADS1220** (reference REFP0 = 2,5 V z REF5025, REFN0 = GND, hodiny CLK = GND → interní oscilátor):

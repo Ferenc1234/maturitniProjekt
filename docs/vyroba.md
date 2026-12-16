@@ -50,7 +50,48 @@ Svorkovnice J3 (THT) osadí JLC: + pár USD za vývody.
 
 Druhé tlačítko SW4, R_BTN2 a R30 (10 MΩ, základní díl) nepřidávají žádný nový rozšířený díl, cena se nemění.
 
-Před objednáním ověřte sklad u JLC hlavně u těchto dílů: TLV3201 C133590 (9. 12. jen 90 ks), cívka C168038, relé C5829646, USBLC6-2SC6 C7519 (10. 12. 2 312 ks).
+Sklad JLC ověřen 10. 12. 2026 večer: všech 58 dílů z kusovníku je skladem alespoň 10× víc, než je potřeba pro 2 desky. Nejméně: TLV3201 C133590 80 ks (potřeba 2), cívka C168038 298 (4), relé C5829646 399 (10), USBLC6-2SC6 C7519 2 373 (2). Před objednáním je ověřte znovu.
+
+## Objednávka u JLCPCB (pokladna 10. 12. 2026)
+
+**Nastavení objednávky:**
+- 2 vrstvy, 1,6 mm, **zelená** maska, prokovy **Tented** (zakryté maskou; ≈ 50 označení leží na prokovech a čistě se vytisknou jen na zakrytých).
+- Povrch HASL bez olova stačí; ENIG dá rovnější plošky pro ESP32 s roztečí 0,4 mm, pokud je příplatek malý.
+- Economic PCBA, horní strana, 5 DPS, osadit 2.
+- J2 a PTC_1–3 v seznamu dílů JLC nejsou, to je záměr.
+- V náhledu osazení zkontrolovat orientaci a polaritu nových a otočených dílů: D2, D4, D5, U11, LED1, C13.
+- Upozornění na díly u okraje (SW1 a USB-C přesahují záměrně) potvrdit, nebo přijmout technologické okraje.
+
+**Cena v pokladně** (zboží $151,29 bez kupónu, ceny s DPH 21 %):
+
+| Doprava | Doprava | Daně a clo | Poplatek | Celkem | Dodání |
+|---|---|---|---|---|---|
+| **FedEx Express (DDP)** | $31,73 | $51,57 | – | **$234,59** | 4–7 dní |
+| DHL Express (DDP) | $28,06 | $50,80 | $8,27 | $238,42 | 2–4 dny |
+| IOSS – DHL Express | $27,71 | $37,59 | – | $216,59 + platba při doručení | 2–4 dny |
+
+**Proč DDP, ne IOSS:**
+- Od 1. 7. 2026 platí v EU dočasné clo 3 € za každý druh zboží (celní položku) i u zásilek do 150 €, do července 2028.
+- U IOSS vybere JLC jen DPH. Clo zaplatí příjemce při dovozu a k němu dopravce účtuje poplatek za proclení (v tabulce JLC např. DHL 3 %, min. 15 €; česká sazba tam není), případně i poplatek EU za manipulaci se zásilkou. Při doručení by se tak platilo ≈ 20 €, tedy zhruba celá úspora.
+- U DDP zaplatí JLC DPH, clo i poplatek za proclení předem. Při doručení se nic nedoplácí, celní úřad může jen požádat o informace.
+- Doporučení: **FedEx Express (DDP)**, poplatek za proclení je u něj odpuštěný. Když spěchá, DHL Express (DDP).
+
+**Kupóny:**
+- Na jednu objednávku jde jen jeden kupón a kupón pro osazení (SMT) nejde použít na DPS.
+- Nejvíc ušetří **PCBA $20** (osazení nad $100, platí 30 dní od vyzvednutí). Vybírá se na stránce platby.
+- Další: PCBA $10 a PCB $10 „EasyEDA Design“ (návrh z EasyEDA, nad $1), měsíční PCBA $9 a $6 (nad $1). Kupón PCB $10 má smysl jen tehdy, když pokladna dovolí druhý kupón zvlášť pro DPS (DPS stojí jen $4).
+- Kupóny pro 4/6 vrstev, flex, šablonu, „Batch“ (nad $1 000), JLCPCB Parts a Global Sourcing se na tuto objednávku nehodí.
+
+**Jak ušetřit dál:**
+- Ručně zapájet BAT, SW1 a J_DISP: −3 × 3,07 = −$9,21 (+ DPH). Díly koupit s paticemi ZIF u TME.
+- S FedEx DDP, kupónem PCBA $20 a těmito třemi díly vyjde objednávka na ≈ $200. Daně se přepočítají z nižší částky, přesná cena se ukáže až při platbě.
+- Osadit jen 1 desku místo 2 ušetří ≈ $25 (hlavně součástky), ale nezbude náhradní deska.
+- Desktopová aplikace JLCONE: DPS za $2 místo $4 a náhodná sleva, kterou lze spojit s kupónem.
+
+**Další možné náklady:**
+- Platba v USD: banka nebo PayPal si může vzít 1–3 % za převod měny. Lepší je karta bez poplatku za převod (např. Revolut).
+- Když technická kontrola JLC najde problém nebo dojde díl (TLV3201 má jen 80 ks), JLC nejdřív pošle e-mail. Nic nezaplatíte bez souhlasu, objednávku lze upravit nebo zrušit.
+- Zvlášť se kupují PTC (6 ks, RS/Farnell/DigiKey) a patice ZIF (2 ks, TME), každé s vlastní dopravou.
 
 ## Stav DPS (prosinec 2026)
 
@@ -106,6 +147,11 @@ JLC v podmínkách osazení chce ≥ 2,5 mm od těla součástky k okraji.
 - Zástrčka a kabel článku BAT vyčnívají 4–10 mm za horní okraj, kde USB-C a SW1 potřebují stěnu těsně u desky: kapsa ve stěně v pásu x ≈ 21–35 mm, nebo článek pod deskou.
 - Displej 2″ na J_DISP by visel ≈ 2 mm nad relé bez opory: na konektor jen 1,3–1,54″, větší displej na víko a propojit vodiči.
 - Výška uvnitř ≥ 12,5 mm nad deskou (≥ 16,5 mm s displejem na konektoru), ≥ 3 mm pod deskou. Páka patice ZIF ve svislé poloze má 22,9 mm.
+- Páka patice ZIF nezasáhne relé K_BAT1 (ověřeno podle výkresu CONNFLY DS1044):
+  - Otáčí se kolem čepu ≈ 3,4 mm od pravého konce těla patice (x ≈ 37,3 mm, u popisku „paka“). Sklopená leží podél dlouhé strany patice a míří k J3, takže se pohybuje jen nad tělem patice a za jeho pravý konec (x = 40,66 mm) nezasahuje.
+  - Svislá páka (22,9 mm, knoflík do x ≈ 38,9 mm) je ≈ 4 mm od plastového těla K_BAT1 (HFD3 15 × 7,5 mm, výška 9,2 mm, od x ≈ 42,7 mm).
+  - Čep páky přesahuje tělo patice o ≈ 0,8 mm do strany a je jen ≈ 0,75 mm od okraje desky.
+  - Ve víku: otvor pro patici i dráhu páky do výšky ≈ 23 mm a zářez pro prst u konce sklopené páky.
 - Šrouby M3 nylonové, hlava ≤ Ø 5,6 mm, bez podložek na horní straně. Pravý horní roh (u antény) musí být nylonový.
 - Varování u vysokonapěťové zóny a na víku: „J3 max 250 V, ZIF max 50 V“.
 - Ochranný lak na vysokonapěťovou zónu, nylonové šrouby a distanční sloupky.

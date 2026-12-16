@@ -179,3 +179,42 @@ Plus na T1, minus na T2, T3 volná. Baterie je zdroj, proto má vlastní vstupn�
 | SW4 = BTN2 (IO39) | uživatelské tlačítko, aktivní v H (pull-down 100 kΩ). |
 | SW3 | RESET (EN), firmware ho nečte. |
 | LED1 (IO3) | stav, varování při napětí na svorkách. |
+
+## 5. Nahrání firmwaru a první oživení
+
+**Napájení:** ESP32 je napájený jen z článku (VBAT → AP2112K, zapíná ho SW1). Při nahrávání musí být připojený článek a SW1 zapnutý. Samotné USB bez článku nestačí, výstup TP4056 bez článku není stabilní.
+
+**Před prvním připojením USB:** změřit +3V3 ≈ 3,3 V (SW1 zapnutý, článek připojený).
+
+**První nahrání přes USB-C:**
+1. Kabel USB-C s datovými vodiči (ne jen nabíjecí).
+2. Držet SW2 (BTN1, IO0), stisknout a pustit SW3 (RESET), pustit SW2.
+3. V PC se objeví COM port „USB JTAG/serial debug unit“ (VID 303A). Ovladač není potřeba.
+4. Arduino IDE: deska „ESP32S3 Dev Module“, Flash Size 8 MB, PSRAM **Disabled** (FN8 nemá PSRAM), USB CDC On Boot: Enabled, Partition Scheme „8M with spiffs (3MB APP/1.5MB SPIFFS)“. Jde i esptool nebo ESP-IDF.
+5. Po nahrání stisknout RESET. Další nahrávání obvykle resetuje čip samo přes USB.
+
+**Záložní cesta přes UART0 (konektor J_DISP):**
+- Pin 5 = IO43 (U0TXD), pin 8 = IO44 (U0RXD), pin 1 = GND. Na těchto pinech není nic jiného než konektor.
+- Displej odpojit. Převodník USB-UART 3,3 V (CP2102, CH340): TX převodníku → pin 8, RX převodníku → pin 5, GND → pin 1. Napájení 5 V z převodníku nepřipojovat.
+- Režim nahrávání stejně: SW2 + RESET.
+
+**Proč se čip nedá „zabít“ firmwarem:**
+- Zavaděč je v ROM čipu a nejde přepsat. SW2 + RESET ho spustí vždy, i s rozbitým firmwarem.
+- Trvale ho vyřadí jen vypálení eFuse (secure boot, šifrování flash, vypnutí USB/JTAG nebo režimu nahrávání). Arduino, esptool ani ESP-IDF to samy nedělají; tyto volby nezapínat.
+- Firmware nemá přenastavovat IO19/IO20 (USB). Jinak přestane fungovat automatický reset přes USB; SW2 + RESET funguje dál.
+
+**Startovací piny (ověřeno v netlistu 10. 12. 2026):**
+- IO0 (pin 5): pull-up R31 10 kΩ, SW2 na GND.
+- EN (pin 4): R9 10 kΩ + C8 1 µF, SW3 na GND.
+- IO45 (pin 51): pull-down R_BAT_PD1 10 kΩ → VDD_SPI 3,3 V pro flash v pouzdře.
+- IO46 (pin 52): nezapojený, vnitřní pull-down ho drží v L. To je pro režim nahrávání nutné (IO0 = 0 a IO46 = 0).
+- IO3: jen LED, s výchozími eFuse nemá vliv.
+- USB: D+ (A6/B6) → R32 → pin 26 (IO20), D− (A7/B7) → R33 → pin 25 (IO19).
+
+## 6. Paměť
+
+- **Flash 8 MB stačí.** Aplikace s Wi-Fi, webovým serverem, displejem a měřením má typicky 1–1,5 MB (s Bluetooth ≈ 2 MB). Rozložení „8M with spiffs“ dává dva sloty po ≈ 3 MB (aktualizace přes Wi-Fi) a ≈ 1,5 MB pro soubory (web, fonty, uložená měření).
+- **Omezením je RAM:** 512 kB SRAM, bez PSRAM, a část z ní spotřebuje Wi-Fi.
+  - Displej: žádný celý snímek v paměti pro větší displej (320 × 240 × 2 B = 150 kB). Kreslit přímo, nebo LVGL s částečným bufferem (≈ 1/10 obrazovky).
+  - Webový server přes HTTP, ne HTTPS (TLS spotřebuje hodně RAM).
+  - Wi-Fi je při měření vypnutá, s měřením o paměť nesoupeří.
