@@ -149,3 +149,70 @@ Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný
 - [ ] Rychlý režim (identifikace) + přesný převod.
 - [ ] Klasifikace E12, odchylka od jmenovité hodnoty a barevné pruhy.
 - [ ] Web rozhraní (Wi-Fi zapnuté až po měření).
+- [ ] Další typy součástek podle [kapitoly 5](#5-další-součástky--plán-jen-firmware), nejdřív priorita 1.
+
+---
+
+## 5. Další součástky – plán (jen firmware)
+
+Vzniklo při oživení 18. 12. 2026: stabilizátor **L78L06** (TO-92) vložený jako tranzistor dal v obou otočeních „zesílení“ pod 1 a firmware ho posílal pořád dokola otáčet. Následující součástky jdou změřit **bez změny hardwaru**, jen dalším režimem ve firmwaru. Automatická detekce vývodů není (kap. 3), takže každý režim potřebuje v UI nápovědu, jak součástku vložit.
+
+### 5.1 Možnosti a meze hardwaru
+- **T1** dostává jen kladné napětí: 2,5 V přes referenční rezistor (1k–10M), zdroj proudu 24V režimu (5,7 mA, max ≈ 20 V) nebo zátěž baterie (AO3400A + 1 Ω).
+- **T2** je vždy GND.
+- **T3** se budí 0 až ≈ 3,3 V přes 1 kΩ a měří na AIN3. Při rozepnutém K_ISO3 je jen na svém snímání 1 : 168 (bezpečné do 400 V, rozlišení ≈ 0,1 V).
+- Nejde: nic nad ≈ 20 V, nic záporného, nic rychlejšího než ADS1220 (≤ 2 kSPS).
+
+### 5.2 Dva postupy, které se opakují
+- **Nejdřív změřit, pak připojit T3.** Pokud na vývodu může být napětí (výstup stabilizátoru, senzoru), přečte se nejdřív přes snímací cestu. K_ISO3 se sepne jen při ≤ ~3 V. **V režimu stabilizátorů se K_ISO3 nesmí sepnout nikdy**, až 20 V na CORE_3 by poškodilo AIN3 a výstup OPA2333.
+- **Vyvážení na T3 (null-balance).** U_DRV se dolaďuje, dokud U_DRV ≈ U_AIN3, takže přes R_B3 neteče proud. AIN3 pak přesně přečte zdroj do ~3,2 V bez zatížení (jezdec potenciometru, výstup LM35, výstup LM317L).
+
+### 5.3 Bezpečnostní pravidlo 24V režimu
+Zdroj 5,7 mA chrání jen součástky, které odeberou ≥ 5,7 mA dřív, než dojdou na své maximální napětí (LED, Zenerky, 78Lxx). Co bere méně (většina IO, reference, senzory), dostane ≈ 20 V. Každý režim proto musí v UI říct, pro jaké součástky je, a firmware **nikdy nepoužije 24V režim pro „neznámou třívývodovou součástku“**. TLV431 (max 6 V) jen na 2,5V jádru.
+
+### 5.4 Priorita 1 – nízké riziko, velký užitek
+| Součástka | Zapojení / postup | Výsledek |
+|---|---|---|
+| **Stabilizátory 78Lxx** (05–15) | IN → T1 (24V režim), GND → T2, OUT → T3 jen snímání. Sekvence: předtest, K_ISO2, K_ISO1, K2, step-up, 50–100 ms, AIN2 = U_IN, průměr ADC_3 = U_OUT. Vypnutí jako u Zenerky: step-up vyp., počkat na pokles AIN2, K_ISO1, až pak K2. | U_OUT ±0,15 V proti normované řadě (3,3/5/6/8/9/10/12/15 V ±5 %). U_IN ≈ U_OUT nebo níž = odběr > 5,7 mA (vadný / otočený). U_OUT ≈ 0 = vadný nebo 79Lxx. 78L18 na hraně, 78L24 nejde. Kalibrace ADC_3 proti AIN2 zpřesní. |
+| **LM317L** | IN → T1 (24V), ADJ → T2, OUT → T3: nejdřív snímání, při ≤ 2 V sepnout K_ISO3, U_DRV = 0 V (zátěž 1,25 mA) | U_ref ≈ 1,25 V přesně z AIN3 |
+| **TL431** | K → T1 (24V režim), A → T2, REF → T3, rozmítat T3 2,3–2,7 V | Katoda spadne z ~20 V na ~2 V, když REF přejde U_ref → U_ref ±2 mV (ADS1220) |
+| **Paralelní reference** (LM4040, LM385, LM336) | Jako Zenerka: 24V režim, nebo 2,5V jádro pro typy ≤ 2 V | Napětí reference; u nízkých velmi přesně ratiometricky na AIN0 |
+| **LM335** | 24V režim (5,7 mA, max 15 mA), AIN2 | 10 mV/K, 2,98 V = 25 °C; porovnat s vnitřním teploměrem ADS1220 |
+| **LED včetně modrých/bílých** | 24V režim, krátký puls (závěrný průraz při 5,7 mA může některé LED poškodit) | Vf → odhad barvy (IR / červená / zelená / modrá-bílá) |
+| **LED s vestavěným rezistorem** (5 V / 12 V) | Vf při dvou proudech (2,5V jádro a 24V režim) | Ze sklonu sériový odpor; jinak by vypadala jako Zenerka |
+| **Blikající / RGB LED se dvěma vývody** | 24V režim, sledovat AIN2 ~2 s | Periodické kolísání Vf → „LED s obvodem uvnitř“ + kmitočet blikání |
+| **Dvojité diody** (BAT54S/A/C, BAV99, BAV70, BAW56, Schottky se společnou katodou) | T1→T2 přes jádro, T3→T2 přes buzení, T3↔T1 | Zapojení a Vf obou diod na 1–2 vložení |
+| **Potenciometry, trimry** | Dráha T1–T2 přes jádro, jezdec T3 vyvážením | Celkový odpor, poloha jezdce v %, graf „škrábání“ při otáčení ve web UI |
+| **Termistory NTC / PTC** | Rozsah odporu | R, typ podle znaménka změny při zahřátí prsty; R25 odhadem z teploty ADS1220 |
+| **Senzory světla** (fotorezistor, fotodioda, dvouvývodový fototranzistor) | Odpor / svod přes jádro | Poměr tma / světlo („zakryj a odkryj“) |
+| **Solární články a malé panely** | Režim baterie: + → T1, − → T2 | Napětí naprázdno a zkratový proud (K_BAT1 + Q_LOAD sepnutý, 1 Ω → AIN1) |
+| **Superkondenzátory** | Nabíjení z 2,5 V přes 1 kΩ (REF5025 omezí na 2,5 V, bezpečné pro 2,7 V i 5,5 V) | C z počátečního sklonu za 10–30 s, do ~10 F, orientačně svod. Vyřešit vybití, jinak předtest (> 0,2 V) blokuje další měření. |
+| **Elektretový mikrofon** | Drain → T1 přes 1k/10k z 2,5 V, source → T2 | Pracovní bod vnitřního JFETu = funkční; detekce tlesknutí na AIN0 při 1–2 kSPS |
+| **UJT** (2N2646) | B2 → T1 přes 1 kΩ (≈ 2,2 V), B1 → T2, E → T3 rozmítat | R_BB, bod zapálení → η (U_P ≈ 2 V je v rozsahu T3) |
+| **Reproduktory, cívky relé, magnetické bzučáky** | R + L (LC oscilátor) | Např. „8 Ω, 0,3 mH“, ±0,2 Ω (odpor kontaktů ZIF) |
+| **Piezo měniče / bzučáky** | Rozsah C | Desítky nF a rozpojeno pro DC → piezo |
+| **Pojistky, tepelné pojistky, jazýčková a náklonová čidla** | Průchodnost | Rozpojeno / sepnuto, orientačně desítky mΩ |
+
+### 5.5 Úpravy stávajícího režimu tranzistorů
+Třívývodové součástky, které do režimu tranzistorů běžně přijdou a dávají matoucí výsledky:
+- **„Zesílení“ < 1 v obou otočeních** → zobrazit „není to tranzistor (nebo špatné vývody / vadný kus)“, nabídnout režim stabilizátoru a znovu neposílat k otočení. Firmware si pamatuje výsledek předchozího vložení.
+- **hFE < 1** ukazovat skutečným poměrem (např. 0,37 nebo „< 1“), ne „hFE 0“. Výpis po otočení má obsahovat i vypočtené hodnoty.
+- **Nápověda „Darlington“** jen když je Vbe > 1 V **a zároveň** vysoké zesílení.
+- **Digitální tranzistory** (DTC114, BCR…): s rezistorem B–E teče I_B lineárně od 0 V, sklon pod 0,4 V dá R2; sériový R1 zvedne zdánlivé Vbe → „digitální tranzistor, R1 ≈ 10k“.
+- **Darlingtony s vnitřními rezistory** (TIP120…): rezistor B–E bere proud báze, hFE při malém Ic vychází moc nízké → stejná kontrola sklonu a hFE vždy uvádět s Ic.
+- **Výkonové BJT s diodou C–E** (BU508DF…): po otočení vedou C–E.
+- **MOSFETy se Zenerovou ochranou G–S**: hradlo odebírá proud nad ~10 V nebo v opačném směru, nejde o rozpojené hradlo.
+- **Svod (Iceo)** spočítat z měření „T1 alone“ a odečíst od Ic (u germaniových tranzistorů je znát).
+
+### 5.6 Priorita 2 – jde jen omezeně nebo s rizikem
+- **JFET, MOSFET s ochuzeným kanálem** (BSS139, DN2540): T3 neumí záporné napětí, takže U_GS(off) nejde. Jen identifikace (vede při U_G = 0, přechod hradlo–kanál jako dioda), odpor kanálu, malý Idss.
+- **Diody s konstantním proudem (CRD)**: jen malé (≤ ~0,5 mA) přes 2,5V jádro. V 24V režimu nejde proud změřit, když je zdroj v saturaci.
+- **Hallovy spínače** jen 24V typy (A3144, US5881): VCC → T1 (24V), GND → T2, otevřený kolektor → T3 s pull-upem z buzení (3,3 V / 1 kΩ), přepíná magnetem. 5V typ (SS49E…) by 20 V zničilo, typ musí zvolit uživatel.
+- **LM35**: napájení 24V režim (4–30 V v pořádku), výstup vyvážením na T3, 10 mV/°C.
+- **Rotační enkodéry**: A → T1, B → T3, společný → T2, střídavě přes ADS1220. Pomalé otáčení, počet kroků a směr ano, zákmity kontaktů ne.
+
+### 5.7 Nejde
+- **Potřebují víc než 20 V:** DIAC (≈ 32 V), SIDAC, doutnavky, bleskojistky (GDT), varistory. Jen kontrola „není zkrat“.
+- **Potřebují záporné napětí:** stabilizátory 79Lxx, zaškrcení JFETu.
+- **Potřebují rychlé nebo taktované signály:** DS18B20 (časování 1-Wire), IR přijímače, krystaly a keramické rezonátory (kmitočet neověří, jen „není zkrat, pár pF“).
+- **Nízkonapěťové obvody** (TMP36, hlídače napětí, LDO typu MCP1700, TLV431 ve 24V režimu): podle pravidla v kap. 5.3.
