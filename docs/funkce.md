@@ -119,7 +119,7 @@ Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný
 |---|---|
 | Rozsah 100 Ω (spínání MOSFETem) | Potřeboval by 25 mA z reference, buffer OPA2333 dá ~5 mA. Rozsah 1 kΩ s nulováním pokryje hodnoty do ~10 Ω s přesností ~0,2 %. |
 | Skutečné 4vodičové (Kelvinovo) měření | Patice ZIF se dotýká každého vývodu jen jedním kontaktem, Kelvin s ní nejde. Odpor kontaktů se odečítá nulováním. |
-| Automatická detekce pořadí vývodů | Každá svorka je za ochranou do 400 V a má pevnou roli; prohazování rolí by chtělo ~9 relé. Firmware pozná typ součástky z diodových testů a řekne, jak ji otočit. |
+| Automatické přepínání rolí svorek (hardwarem) | Každá svorka je za ochranou do 400 V a má pevnou roli; prohazování rolí by chtělo ~9 relé. Místo toho je plánovaná **řízená detekce** (kap. 5.8): firmware součástku pozná a řekne, jak ji v patici posunout nebo otočit. |
 | Vybíjení 100 Ω / 2 W | Kondenzátor 100 µF / 400 V má 8 J a síť by do rezistoru dala ~500 W, SMD rezistor to nevydrží. Relé HFD3 neumí spínat 400 V DC. Místo toho je bezpečné pomalé vybíjení 600 kΩ. |
 | Elektronická zátěž s OPA2333 (CC) | Polovina B zesilovače budí bázi. Pro vnitřní odpor stačí změřený proud (R = ΔU/ΔI), konstantní proud není nutný. |
 | Plný test kapacity, NTC | 500 mA trvale = ~1,6 W v pouzdře SOT-23. Relé by vybila vlastní článek testeru dřív, než test doběhne. Zůstává orientační test 2–5 s. |
@@ -150,12 +150,13 @@ Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný
 - [ ] Klasifikace E12, odchylka od jmenovité hodnoty a barevné pruhy.
 - [ ] Web rozhraní (Wi-Fi zapnuté až po měření).
 - [ ] Další typy součástek podle [kapitoly 5](#5-další-součástky--plán-jen-firmware), nejdřív priorita 1.
+- [ ] Řízená detekce součástek (kap. 5.8): nejdřív sada LCR-T7 (R, C, L, dioda, BJT, MOSFET), pak postupně typy z kap. 5.
 
 ---
 
 ## 5. Další součástky – plán (jen firmware)
 
-Vzniklo při oživení 18. 12. 2026: stabilizátor **L78L06** (TO-92) vložený jako tranzistor dal v obou otočeních „zesílení“ pod 1 a firmware ho posílal pořád dokola otáčet. Následující součástky jdou změřit **bez změny hardwaru**, jen dalším režimem ve firmwaru. Automatická detekce vývodů není (kap. 3), takže každý režim potřebuje v UI nápovědu, jak součástku vložit.
+Vzniklo při oživení 18. 12. 2026: stabilizátor **L78L06** (TO-92) vložený jako tranzistor dal v obou otočeních „zesílení“ pod 1 a firmware ho posílal pořád dokola otáčet. Následující součástky jdou změřit **bez změny hardwaru**, jen dalším režimem ve firmwaru. Role svorek se hardwarem nepřepínají (kap. 3). Součástku pozná řízená detekce (kap. 5.8) a řekne, jak ji posunout nebo otočit; typy, které detekce nepozná, vybírá uživatel a režim ukáže nápovědu, jak součástku vložit.
 
 ### 5.1 Možnosti a meze hardwaru
 - **T1** dostává jen kladné napětí: 2,5 V přes referenční rezistor (1k–10M), zdroj proudu 24V režimu (5,7 mA, max ≈ 20 V) nebo zátěž baterie (AO3400A + 1 Ω).
@@ -216,3 +217,37 @@ Třívývodové součástky, které do režimu tranzistorů běžně přijdou a 
 - **Potřebují záporné napětí:** stabilizátory 79Lxx, zaškrcení JFETu.
 - **Potřebují rychlé nebo taktované signály:** DS18B20 (časování 1-Wire), IR přijímače, krystaly a keramické rezonátory (kmitočet neověří, jen „není zkrat, pár pF“).
 - **Nízkonapěťové obvody** (TMP36, hlídače napětí, LDO typu MCP1700, TLV431 ve 24V režimu): podle pravidla v kap. 5.3.
+
+### 5.8 Řízená automatická detekce součástek
+Cíl: uživatel vloží součástku libovolně, tester řekne, co to je, a případně jak ji přesunout, aby šla změřit. **Bez změny hardwaru**, ale je to největší část firmwaru.
+
+**Proč to jde: posun + otočení dá všech 6 pořadí vývodů.** Horní řada ZIF je `1 2 3 1 2 3 2`. Třívývodová součástka v dírách 1-2-3 sedí na T1-T2-T3, posunutá o díru doprava na T2-T3-T1, o dvě díry na T3-T1-T2. Otočení obrátí pořadí. Pokyny jsou proto jen „posuň o jednu díru doprava/doleva“ nebo „otoč ji“. Dvouvývodové součástky (K–A v dolní řadě) potřebují jen „otoč ji“.
+
+**Postup firmwaru**
+1. **Sonda v aktuální poloze**, jen bezpečnými signály: T1→T2 (jádro), T3→T2 (buzení), T1→T3 (T3 na 0 V), T3→T1 (T3 na 3,3 V), zda T3 řídí proud T1–T2 (tranzistorový jev), C a L na T1–T2 a snímací cesty (napětí na svorkách).
+2. **Porovnání s tabulkou podpisů**: každý typ součástky ve všech 6 pořadích vývodů.
+3. **Výsledek:**
+   - jediná shoda → typ + „měřím“ nebo „posuň o jednu díru doprava“ / „otoč ji“;
+   - víc shod → vyžádat jeden přesun, který kandidáty nejlépe rozdělí (rozhodovací strom), obvykle nanejvýš 1–2 přesuny;
+   - žádná shoda → „neznámá / vadná součástka nebo IO, vyber typ“.
+
+T2 nikdy nemůže být kladná, takže jedna poloha neotestuje všechny směry přechodů. To řeší tabulka a volba dalšího přesunu.
+
+**Bezpečnostní žebříček**
+| Úroveň | Co | Kdy |
+|---|---|---|
+| 0 | Jen snímací cesty | Vždy první. Napětí na svorkách → baterie, článek, nabitý kondenzátor → příslušný režim |
+| 1 | Jádro 2,5 V přes ≥ 1 kΩ (≤ 2,5 mA), T3 ≤ 3,3 V přes 1 kΩ | Automaticky, prakticky neškodné pro cokoli |
+| 2 | 24V režim (5,7 mA, až ~20 V) | **Jen dvouvývodové součástky**, jen když úroveň 1 řekne „nevede, není kondenzátor“. Krátký puls, nejlépe po potvrzení („může to být LED/Zenerka nad 2,5 V, testovat 20 V?“) |
+| — | 24V režim na neznámé třívývodové součástce | **Nikdy automaticky.** Jen po výběru typu uživatelem (78Lxx, TL431 ve 24V režimu, Hallův spínač) |
+
+**Co detekce pozná**
+| | Součástky |
+|---|---|
+| **Plně automaticky, s pokyny k přesunu** | Rezistory, kondenzátory (i elektrolyty a superkondenzátory podle hodnoty), cívky, diody, Schottky / křemík / germanium (podle Vf), dvojité diody (BAT54S/A/C, BAV99, … včetně zapojení), NPN/PNP (C/E podle přímého a inverzního zesílení), Darlingtony, digitální tranzistory, BJT s diodou C–E, MOSFETy N/P (dioda v pouzdře + hradlo), JFET vs. MOSFET s ochuzeným kanálem (dioda hradla ano/ne), citlivé tyristory, UJT, TL431 (rozmítání REF na 2,5 V), potenciometry (dráha + jezdec), solární články a baterie (napětí na svorkách) |
+| **Automaticky po jednom potvrzení** (úroveň 2) | LED včetně modrých/bílých + odhad barvy, LED s rezistorem, blikající LED, Zenerky/TVS, paralelní reference (LM4040, LM385), LM335 |
+| **Pozná skupinu, detail chce podnět nebo odhad** | „Rezistor“ může být NTC/PTC/fotorezistor („zahřej / zakryj pro ověření“). „Cívka + R“ může být reproduktor nebo cívka relé (odhad z R/L). „Kondenzátor“ může být piezo nebo krystal (odhad). Triak vs. tyristor (jedno otočení). Elektretový mikrofon vs. CRD (oba omezují proud; odhad podle velikosti proudu) |
+| **Typ volí uživatel** | 78Lxx a LM317L, Hallovy spínače, LM35: při bezpečném napětí vypadají jen jako „třívývodový IO“, firmware řekne „pravděpodobně stabilizátor nebo senzor, vyber typ“, na 20 V ale naslepo nejde. MOSFET vs. IGBT zůstává na uživateli (kap. 1.5) |
+| **Nepozná** | Vše z kap. 5.7: nanejvýš „rozpojeno / není zkrat“. Drain a source JFETu jsou souměrné a nejdou rozlišit (v praxi nevadí) |
+
+**Postup vývoje:** bezpečná sonda → tabulka podpisů a výběr přesunu nejdřív pro sadu LCR-T7 (R, C, L, dioda, BJT, MOSFET) → s každým novým měřicím režimem z kap. 5 přibude řádek tabulky. Prahy a svody se ladí na skutečných součástkách (liší se podle výrobce i kusu).
