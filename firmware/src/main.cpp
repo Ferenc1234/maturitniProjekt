@@ -19,6 +19,8 @@
 //   measure t          transistor test: base/gate on T3
 //   measure z          24 V test: voltage at ~5.7 mA (Zener, blue/white LED, MOSFET/IGBT
 //                      threshold with gate + drain on K). Only on explicit request.
+//   measure r          regulator test (78Lxx): IN on 1 (24 V source), GND on 2, OUT on 3
+//                      read through T3's own sense divider. Only on explicit request.
 //   zero open          calibration with empty terminals (leakage, for > 1 MOhm)
 //   zero short         calibration with T1-T2 shorted (contact resistance)
 //   relay <1-5> <0|1>  switch one relay (interlocks in setRelay)
@@ -1365,8 +1367,19 @@ int driveSearch(float xT, int dir, float& xEnd) {
   return isnan(xEnd) ? -1 : d;
 }
 
-// Working point ~1.25 mA (T1 at 1.25 V), then hFE and Vbe
-void measureBjt(Ctx& c, bool npn) {
+// Gain below ~15 in one placement (or the "swapped" hint): remembered for 2 minutes. If the next
+// placement is low again, the part shows no transistor action either way (tester 0.9).
+uint32_t lowGainMs = 0;
+bool lowGainBefore() { return lowGainMs && millis() - lowGainMs < 120000; }
+
+void printNoTransistor(Ctx& c) {
+  lowGainMs = 0;
+  out->printf("{\"t\":\"meas\",\"type\":\"notransistor\",\"raw\":\"%s\",\"ms\":%lu}\n", rawInfo, msSince(c));
+}
+
+// Working point ~1.25 mA (T1 at 1.25 V), then hFE and Vbe.
+// iLeak: current T1 -> T2 with T3 not connected (I_CEO-like), subtracted from I_C.
+void measureBjt(Ctx& c, bool npn, float iLeak) {
   float xEnd;
   if (driveSearch(0.5f, npn ? 1 : -1, xEnd) < 0) { driveSet(0); sendErr("measure", "ADS1220 not responding"); return; }
   float vT1 = adsVolts(ADS_AIN0, 2);   // collector (NPN) / emitter (PNP)
@@ -1379,13 +1392,18 @@ void measureBjt(Ctx& c, bool npn) {
   float i1 = (VREF - vT1) / RANGES[RG_1K].ohms;      // through R_ref: I_C (NPN) / I_E (PNP)
   float iB = (npn ? uDrv - uB : uB - uDrv) / R_B3;
   if (!(iB > 1e-7f)) { printHint(c, "no base current: check the pin order"); return; }
-  float iC = npn ? i1 : i1 - iB;
+  float iC = (npn ? i1 : i1 - iB) - iLeak;
+  if (iC < 0) iC = 0;
   float vbe = npn ? uB : vT1 - uB;
   float hfe = iC / iB;
+  bool low = hfe < 15;
+  if (low && lowGainBefore()) { printNoTransistor(c); return; }   // low in both placements
+  lowGainMs = low ? millis() : 0;
   // emitter and collector swapped: the transistor runs backwards with a gain of only ~1-10
   out->printf("{\"t\":\"meas\",\"type\":\"bjt\",\"pol\":\"%s\",\"hfe\":%.4g,\"vbe\":%.4f,\"ic\":%.4g,\"ib\":%.4g,"
-              "\"vce\":%.3f,\"exact\":%d,\"swapped\":%d,\"raw\":\"%s\",\"ms\":%lu}\n",
-              npn ? "npn" : "pnp", hfe, vbe, iC, iB, vT1, fabsf(xEnd - 0.5f) < 0.1f ? 1 : 0, hfe < 15 ? 1 : 0, rawInfo, msSince(c));
+              "\"vce\":%.3f,\"leak\":%.4g,\"exact\":%d,\"swapped\":%d,\"raw\":\"%s\",\"ms\":%lu}\n",
+              npn ? "npn" : "pnp", hfe, vbe, iC, iB, vT1, iLeak,
+              fabsf(xEnd - 0.5f) < 0.1f ? 1 : 0, low ? 1 : 0, rawInfo, msSince(c));
 }
 
 // Gate threshold at I_D = 1 mA (T1 at 1.5 V)
@@ -1436,23 +1454,30 @@ bool measureTransistor(Ctx& c) {
   float iLo = (bLo - uLo) / R_B3;
   bool baseHi = iHi > 1e-6f;
   bool baseLo = iLo > 1e-6f;
+  // T1 -> T2 with T3 not connected (base on its ~270 kOhm sense path): leakage, below 0.1 uA ignored
+  float iLeak = (1 - xPre) * VREF / RANGES[RG_1K].ohms;
+  if (!(iLeak > 1e-7f)) iLeak = 0;
   if (xHi < xLo - 0.1f) {          // high drive turns it on: NPN or N-channel
     // switched off it must not conduct: if it does, a body diode / junction sits 1->2
     if (xLo < 0.9f) {
+      if (lowGainBefore()) { printNoTransistor(c); return true; }
+      lowGainMs = millis();
       printHint(c, baseHi ? "1 and 2 swapped (emitter on 1, collector on 2): turn the part around in the same holes"
                           : "drain and source swapped (body diode conducts 1 to 2): turn the part around in the same holes");
       return true;
     }
-    if (baseHi) measureBjt(c, true); else measureMosfet(c, true);
+    if (baseHi) measureBjt(c, true, iLeak); else { lowGainMs = 0; measureMosfet(c, true); }
     return true;
   }
   if (xLo < xHi - 0.1f) {          // low drive turns it on: PNP or P-channel
     if (xHi < 0.9f) {
+      if (lowGainBefore()) { printNoTransistor(c); return true; }
+      lowGainMs = millis();
       printHint(c, baseLo ? "1 and 2 swapped (collector on 1, emitter on 2): turn the part around in the same holes"
                           : "source and drain swapped (body diode conducts 1 to 2): turn the part around in the same holes");
       return true;
     }
-    if (baseLo) measureBjt(c, false); else measureMosfet(c, false);
+    if (baseLo) measureBjt(c, false, iLeak); else { lowGainMs = 0; measureMosfet(c, false); }
     return true;
   }
   if (xPre > 0.9f && xHi < 0.5f && xLo < 0.5f) {
@@ -1518,6 +1543,54 @@ void measure24(Ctx& c) {
               v, i, voc, v > voc - 1.0f ? 1 : 0, msSince(c));
 }
 
+// ---------- regulator test (78Lxx): IN on 1, GND on 2, OUT on 3 ----------
+// IN gets the 24 V current source (5.7 mA, ~20 V), GND is T2, OUT stays on T3's own sense
+// divider (K_ISO3 is NEVER closed here: up to 20 V would reach CORE_3 / AIN3 and the OPA2333).
+// Only for regulators whose input takes >= 25 V (78L05-78L15, not LDOs like MCP1700/HT73xx).
+float senseVolts(int i, int ms) {   // average of T<i>'s sense tap, in volts at the terminal
+  uint32_t sum = 0, n = 0, t0 = millis();
+  while (millis() - t0 < (uint32_t)ms) { sum += analogReadMilliVolts(ADC_T[i]); n++; }
+  return n ? (float)sum / n * DIVIDER / 1000.0f : NAN;
+}
+
+void measureReg(Ctx& c) {
+  relayWrite(R_K2, true);          // MSR_1 -> current source (K_ISO1 is open)
+  delay(10);
+  digitalWrite(EN_BOOST, HIGH);
+  delay(60);
+  float voc = adsVolts(ADS_AIN2, 1) * DIV24;
+  float vin = NAN, vout = NAN;
+  if (voc > 15) {
+    relayWrite(R_ISO1, true);
+    delay(100);                    // regulator start-up
+    vin = adsVolts(ADS_AIN2, 2) * DIV24;
+    vout = senseVolts(2, 150);
+    relayWrite(R_ISO1, false);
+    delay(10);
+  }
+  digitalWrite(EN_BOOST, LOW);
+  delay(100);                      // 24 V node down before K2 goes back
+  relayWrite(R_K2, false);
+  delay(10);
+  if (isnan(voc)) { sendErr("measure", "ADS1220 not responding"); return; }
+  if (voc <= 15) {
+    snprintf(measMsg, sizeof(measMsg), "24 V supply not working (open-circuit %.1f V)", voc);
+    sendErr("measure", measMsg);
+    return;
+  }
+  if (isnan(vin) || isnan(vout)) { sendErr("measure", "ADS1220 not responding"); return; }
+  static const float NOM[] = {3.3f, 5.0f, 6.0f, 8.0f, 9.0f, 10.0f, 12.0f, 15.0f};
+  float nom = 0;
+  for (float n : NOM) if (fabsf(vout / n - 1) < 0.06f) nom = n;   // 5 % part + ~1 % reading
+  const char* st;
+  if (vout < 0.3f) st = "none";                 // dead, wrong way round, 79Lxx, not a regulator
+  else if (vin < vout + 1.5f) st = "dropout";   // input pulled down: > 5.7 mA, shorted, or 78L18+
+  else if (nom > 0) st = "ok";
+  else st = "odd";
+  out->printf("{\"t\":\"meas\",\"type\":\"reg\",\"vin\":%.3f,\"vout\":%.3f,\"voc\":%.2f,\"nom\":%.1f,"
+              "\"st\":\"%s\",\"ms\":%lu}\n", vin, vout, voc, nom, st, msSince(c));
+}
+
 // ---------- automatic: resistor / capacitor / diode / open ----------
 void measureAuto(Ctx& c) {
   // 1) probe on 1M (at most 2.5 uA): charging = capacitor, otherwise a steady ratio
@@ -1581,13 +1654,14 @@ void measureAuto(Ctx& c) {
 void cmdMeasure(const char* mode) {
   Ctx c = {millis(), false, false};
   rawInfo[0] = 0;
-  bool v24 = !strcmp(mode, "z");
+  bool v24 = !strcmp(mode, "z") || !strcmp(mode, "r");   // both start with only T2 connected
   const char* e = v24 ? connectT2() : connectDut();
   if (e) { sendErr("measure", e); return; }
   adsCommand(0x06);   // ADS1220 reset
   delay(1);
   adsFastStart();
-  if (v24) measure24(c);
+  if (!strcmp(mode, "r")) measureReg(c);
+  else if (v24) measure24(c);
   else if (!strcmp(mode, "d")) diodeResult(c);
   else if (!strcmp(mode, "t")) {
     if (!measureTransistor(c)) printHint(c, "no transistor action: check the pin order (NPN C-B-E / PNP E-B-C on 1-3-2)");

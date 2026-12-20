@@ -110,6 +110,19 @@ td+td{text-align:right}
   <button class="sec" id="v24">Start 24 V test</button>
 </details>
 
+<details id="regbox">
+  <summary>Regulator test (78Lxx)</summary>
+  <div class="mut">Positive 3-pin regulators 78L05 to 78L15: input gets about 20 V at 5.7 mA, the output is read on pin 3.</div>
+  <table class="pins">
+    <tr><td>Input (IN)</td><td>1</td></tr>
+    <tr><td>Ground (GND)</td><td>2</td></tr>
+    <tr><td>Output (OUT)</td><td>3</td></tr>
+  </table>
+  <div class="mut" style="margin-top:6px">A 78L in TO-92 reads OUT-GND-IN with the flat side towards you, so it sits mirrored: OUT on 3, GND on 2, IN on 1.</div>
+  <div class="warn" style="margin:10px 0;font-size:14px">Only parts whose input takes 25 V or more. Not for low-voltage LDOs (MCP1700, HT73xx …), sensors or 79Lxx.</div>
+  <button class="sec" id="reg">Start regulator test</button>
+</details>
+
 <section>
   <h2>Status</h2>
   <div class="grid">
@@ -330,15 +343,17 @@ function showMeas(m) {
     } else {
       line(box, 'mlabel', 'Diode / LED (anode on K)');
       line(box, 'mval', 'Vf ' + m.vf.toFixed(3) + ' V');
+      line(box, 'mut', vfGuess(m.vf));
       line(box, 'mut', 'at ' + eng(m.if, 'A', 2) + ' · ' + m.vf2.toFixed(3) + ' V at ' + eng(m.if2, 'A', 2));
-      if (m.vf > 2.3) line(box, 'mut warn', 'Close to the 2.5 V limit: blue/white LEDs and Zeners need the 24 V mode (not yet).');
     }
   } else if (m.type === 'bjt') {
     line(box, 'mlabel', (m.pol === 'npn' ? 'NPN' : 'PNP') + ' transistor');
-    line(box, 'mval', 'hFE ' + Math.round(m.hfe));
+    line(box, 'mval', 'hFE ' + (m.hfe < 10 ? m.hfe.toFixed(2) : Math.round(m.hfe)));
     line(box, 'mut', (m.pol === 'npn' ? 'Vbe ' : 'Veb ') + m.vbe.toFixed(3) + ' V \u00b7 Ic ' + eng(m.ic, 'A', 3) +
                      ' \u00b7 Ib ' + eng(m.ib, 'A', 3) + ' \u00b7 ' + (m.pol === 'npn' ? 'Vce ' : 'Vec ') + m.vce.toFixed(2) + ' V');
-    if (m.vbe > 1.0) line(box, 'mut', 'Vbe above 1 V: probably a Darlington.');
+    if (m.leak > 1e-6) line(box, 'mut', 'Leakage ' + eng(m.leak, 'A', 2) + ' (I_CEO, typical for germanium) subtracted from Ic.');
+    if (m.vbe > 1.0 && m.hfe > 500) line(box, 'mut', 'Vbe above 1 V with a high gain: probably a Darlington.');
+    else if (m.vbe > 1.0) line(box, 'mut', 'Vbe above 1 V with a low gain: not a normal transistor junction (wrong legs, damaged, or not a transistor).');
     if (m.swapped) line(box, 'mut warn', 'Gain this low usually means emitter and collector are swapped: turn the part around in the same holes and measure again.');
     else if (!m.exact) line(box, 'mut warn', 'Could not reach the 1.25 mA working point: the value is rough.');
   } else if (m.type === 'mosfet') {
@@ -355,6 +370,8 @@ function showMeas(m) {
       line(box, 'mval', m.v.toFixed(3) + ' V');
       line(box, 'mut', 'at ' + eng(m.i, 'A', 3) + ' \u00b7 open-circuit ' + m.voc.toFixed(1) + ' V');
       if (m.v < 1.0) line(box, 'mut', 'Below 1 V: a diode forward, or a Zener the wrong way round.');
+      else if (m.v >= 2.5 && m.v <= 3.6) line(box, 'mut', 'Blue, white or true-green LED (anode on K), or a Zener of that voltage (cathode on K). A lit LED tells which.');
+      else if (m.v > 3.6) line(box, 'mut', 'Zener / TVS breakdown voltage (cathode on K).');
     }
   } else if (m.type === 'hint') {
     line(box, 'mlabel', 'Move the part');
@@ -365,6 +382,25 @@ function showMeas(m) {
     line(box, 'mlabel', 'Nothing measurable');
     line(box, 'mval', 'Open');
     line(box, 'mut', 'Empty socket, a capacitor below ~0.5 nF, a diode or LED the wrong way round (anode goes to K), or an NPN with its base on 2 (slide it one hole to the right).');
+  } else if (m.type === 'notransistor') {
+    line(box, 'mlabel', 'No transistor action');
+    line(box, 'mval', 'Gain below 1 both ways');
+    line(box, 'mut', 'Turning it around did not help, so this is probably not a transistor: a 3-pin regulator (78Lxx), another IC, wrong legs, or a damaged part. Check the marking.');
+    const b = document.createElement('button');
+    b.className = 'sec'; b.style.marginTop = '8px'; b.textContent = 'Open the regulator test';
+    b.onclick = () => { $('regbox').open = true; $('regbox').scrollIntoView({behavior: 'smooth'}); };
+    box.append(b);
+  } else if (m.type === 'reg') {
+    const txt = {
+      ok: ['Regulator ' + (m.nom % 1 ? m.nom.toFixed(1) : m.nom) + ' V', 'Output within ±5 % of a standard value: works.'],
+      odd: ['Regulator?', 'Output does not match a standard 78Lxx value. Wrong part, damaged, or an adjustable type (LM317L needs its resistors).'],
+      dropout: ['No regulation', 'The input was pulled down: the part draws more than 5.7 mA (shorted or damaged), sits the wrong way round, or needs more than ~18 V in (78L18, 78L24).'],
+      none: ['No output', 'Dead, the wrong way round (IN on 1, GND on 2, OUT on 3), a negative 79Lxx, or not a regulator.'],
+    }[m.st] || ['Regulator test', ''];
+    line(box, 'mlabel', txt[0]);
+    line(box, 'mval', 'OUT ' + m.vout.toFixed(2) + ' V');
+    line(box, 'mut', 'IN ' + m.vin.toFixed(1) + ' V · source open-circuit ' + m.voc.toFixed(1) + ' V · output read to about ±0.15 V');
+    line(box, m.st === 'ok' ? 'mut' : 'mut warn', txt[1]);
   } else {
     // never show a result without a heading
     line(box, 'mlabel', 'Unknown result');
@@ -372,8 +408,85 @@ function showMeas(m) {
     line(box, 'mut', 'The page does not know this result type yet: ' + JSON.stringify(m));
     console.warn('unknown measurement result', m);
   }
+  const pic = partSvg(m);
+  if (pic) box.append(pic);
   if (m.ms !== undefined) line(box, 'mut', 'took ' + (m.ms / 1000).toFixed(2) + ' s');
   if (m.raw) line(box, 'raw', 'Readings: ' + m.raw);
+}
+
+// ---------- what a forward voltage suggests (at ~2 mA) ----------
+function vfGuess(vf) {
+  if (vf < 0.15) return 'Very low: a short, or a germanium point-contact diode.';
+  if (vf < 0.45) return 'Schottky or germanium diode.';
+  if (vf < 0.95) return 'Silicon diode (or a transistor junction).';
+  if (vf < 1.6) return 'Infrared LED, or two silicon diodes in series.';
+  if (vf < 2.05) return 'Red, orange or yellow LED.';
+  if (vf < 2.35) return 'Yellow-green / old green LED.';
+  return 'Close to the 2.5 V limit: blue, white or true-green LEDs need the 24 V test.';
+}
+
+// ---------- picture of the part: package, pins, holes ----------
+// Pin roles come from the measurement: hole 1 = K side (fed), 2 = ground, 3 = base/gate/output.
+function partSvg(m) {
+  let kind = null, pins = null, title = '';
+  if (m.type === 'capacitor') { kind = 'cap'; pins = ['+ / K', '− / A']; title = 'Capacitor (plus to K if polarised)'; }
+  else if (m.type === 'diode' && !m.open) { kind = m.vf > 1.1 ? 'led' : 'diode'; pins = ['anode → K', 'cathode → A']; title = kind === 'led' ? 'LED: long leg (anode) to K' : 'Diode: band (cathode) to A'; }
+  else if (m.type === 'inductor') { kind = 'coil'; pins = ['K', 'A']; title = 'Coil'; }
+  else if (m.type === 'bjt') { kind = 'to92'; pins = m.pol === 'npn' ? {1: 'C', 2: 'E', 3: 'B'} : {1: 'E', 2: 'C', 3: 'B'}; title = (m.pol === 'npn' ? 'NPN' : 'PNP') + ' in holes 1 2 3'; }
+  else if (m.type === 'mosfet') { kind = 'to220'; pins = m.ch === 'n' ? {1: 'D', 2: 'S', 3: 'G'} : {1: 'S', 2: 'D', 3: 'G'}; title = (m.ch === 'n' ? 'N' : 'P') + '-MOSFET in holes 1 2 3'; }
+  else if (m.type === 'reg') { kind = 'to92'; pins = {1: 'IN', 2: 'GND', 3: 'OUT'}; title = 'Regulator in holes 1 2 3'; }
+  if (!kind) return null;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 260 150');
+  svg.setAttribute('width', '260');
+  svg.setAttribute('height', '150');
+  svg.setAttribute('class', 'bands');
+  const el = (name, attrs, text) => {
+    const x = document.createElementNS(ns, name);
+    for (const k in attrs) x.setAttribute(k, attrs[k]);
+    if (text !== undefined) x.textContent = text;
+    svg.append(x);
+    return x;
+  };
+  const ink = 'currentColor', body = '#3a3a3a', lead = '#9a9a9a';
+  const T = (x, y, t, a) => el('text', {x: x, y: y, 'font-size': 12, fill: ink, 'text-anchor': a || 'middle'}, t);
+  T(130, 14, title);
+  if (Array.isArray(pins)) {           // two legs, horizontal part, K left / A right
+    if (kind !== 'led') el('line', {x1: 20, y1: 70, x2: 240, y2: 70, stroke: lead, 'stroke-width': 3});
+    if (kind === 'cap') {
+      el('rect', {x: 105, y: 40, width: 50, height: 60, rx: 22, fill: '#e0a040', stroke: '#a06a20'});
+    } else if (kind === 'coil') {
+      el('rect', {x: 90, y: 50, width: 80, height: 40, rx: 8, fill: '#2f6f3a', stroke: '#1d4a25'});
+    } else if (kind === 'diode') {
+      el('rect', {x: 95, y: 56, width: 70, height: 28, rx: 6, fill: body});
+      el('rect', {x: 150, y: 56, width: 9, height: 28, fill: '#ddd'});
+    } else {                           // LED from the side: dome, long leg to K
+      el('path', {d: 'M105 95 L105 55 A25 25 0 0 1 155 55 L155 95 Z', fill: '#f2d21b', 'fill-opacity': .55, stroke: '#b8a020'});
+      el('line', {x1: 118, y1: 95, x2: 118, y2: 140, stroke: lead, 'stroke-width': 3});
+      el('line', {x1: 142, y1: 95, x2: 142, y2: 125, stroke: lead, 'stroke-width': 3});
+      T(100, 136, 'K', 'end'); T(160, 122, 'A', 'start');
+      return svg;
+    }
+    T(20, 96, pins[0], 'start'); T(240, 96, pins[1], 'end');
+    T(20, 120, 'hole K', 'start'); T(240, 120, 'hole A', 'end');
+    return svg;
+  }
+  // three legs: package front view, legs to holes 1 3 2 drawn in the order 1, 2, 3
+  const xs = {1: 90, 2: 130, 3: 170};
+  if (kind === 'to92') {
+    el('path', {d: 'M100 72 L100 52 A30 30 0 0 1 160 52 L160 72 Z', fill: body});
+  } else {
+    el('rect', {x: 100, y: 22, width: 60, height: 14, fill: '#b8b8b8'});
+    el('circle', {cx: 130, cy: 29, r: 4, fill: '#fff'});
+    el('rect', {x: 100, y: 36, width: 60, height: 34, fill: body});
+  }
+  for (const h of [1, 2, 3]) {
+    el('line', {x1: xs[h], y1: 70, x2: xs[h], y2: 110, stroke: lead, 'stroke-width': 3});
+    el('text', {x: xs[h], y: 126, 'font-size': 13, 'font-weight': 700, fill: ink, 'text-anchor': 'middle'}, pins[h]);
+    T(xs[h], 142, 'hole ' + h);
+  }
+  return svg;
 }
 
 // ---------- E12, tolerance, colour bands ----------
@@ -600,6 +713,7 @@ function showSelf(m) {
 $('meas').onclick = () => startMeasure('measure', 'Measuring…');
 $('diode').onclick = () => startMeasure('measure d', 'Diode test…');
 $('v24').onclick = () => startMeasure('measure z', '24 V test\u2026');
+$('reg').onclick = () => startMeasure('measure r', 'Regulator test\u2026');
 $('dmmsave').onclick = () => {
   const v = parseFloat($('dmm').value.replace(',', '.'));
   if (!(v > 2.5 && v < 4.5)) { $('calprog').textContent = 'Type the voltage in volts, e.g. 3.912'; return; }
