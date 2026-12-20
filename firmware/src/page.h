@@ -315,12 +315,12 @@ function showMeas(m) {
     line(box, 'mval', eng(m.ohm, 'Ω'));
     line(box, 'mut', 'DC resistance · range ' + m.range);
   } else if (m.type === 'capacitor') {
-    line(box, 'mlabel', 'Capacitor');
+    line(box, 'mlabel', m.below ? 'Capacitor (very small)' : 'Capacitor');
     line(box, 'mval', (m.below ? '< ' : m.rough ? '≈ ' : '') + eng(m.farad, 'F', 3));
     notes.push('range ' + m.range);
     if (m.dtms > 0) notes.push('Δt ' + m.dtms.toFixed(1) + ' ms');
     line(box, 'mut', notes.join(' · '));
-    if (m.below) line(box, 'mut warn', 'Too small for this method (it covers about 10 nF to 10 mF).');
+    if (m.below) line(box, 'mut warn', 'Only an upper limit: the method covers about 10 nF to 10 mF, below ~0.5 nF it cannot tell a capacitor from an empty socket.');
     else if (m.rough) line(box, 'mut warn', 'Rough value: outside the 10 nF – 10 mF range of this method.');
   } else if (m.type === 'diode') {
     if (m.open) {
@@ -364,9 +364,15 @@ function showMeas(m) {
   } else if (m.type === 'open') {
     line(box, 'mlabel', 'Nothing measurable');
     line(box, 'mval', 'Open');
-    line(box, 'mut', 'Empty socket, a capacitor below ~2 nF, a diode or LED the wrong way round (anode goes to K), or an NPN with its base on 2 (slide it one hole to the right).');
+    line(box, 'mut', 'Empty socket, a capacitor below ~0.5 nF, a diode or LED the wrong way round (anode goes to K), or an NPN with its base on 2 (slide it one hole to the right).');
+  } else {
+    // never show a result without a heading
+    line(box, 'mlabel', 'Unknown result');
+    line(box, 'mval', m.type ? String(m.type) : '?');
+    line(box, 'mut', 'The page does not know this result type yet: ' + JSON.stringify(m));
+    console.warn('unknown measurement result', m);
   }
-  line(box, 'mut', 'took ' + (m.ms / 1000).toFixed(2) + ' s');
+  if (m.ms !== undefined) line(box, 'mut', 'took ' + (m.ms / 1000).toFixed(2) + ' s');
   if (m.raw) line(box, 'raw', 'Readings: ' + m.raw);
 }
 

@@ -35,7 +35,7 @@
 //   bat rebuild        build the curve again from the saved recording
 // BTN2 on the board switches all relays off.
 
-#define FW_VERSION "tester 0.8"
+#define FW_VERSION "tester 0.9"
 
 // ---------- Wi-Fi settings ----------
 #define ENABLE_WIFI 1                        // 0 = USB only (no radio at all)
@@ -1055,6 +1055,10 @@ Run fastRun(int r, float maxMs, uint8_t flags, float xa, float xb) {
 }
 
 bool rising(const Run& r)  { return r.n > 1 && r.xLast - r.xFirst > 5e-4f; }
+// A real charging curve, not just drift: the run caught the curve low enough (x < 0.9),
+// or x still rose clearly (> 0.01). On 10M an empty socket can creep by ~1 mV
+// (ADC input, board leakage) and used to be reported as "capacitor < 2xx pF".
+bool charging(const Run& r) { return rising(r) && (r.xFirst < 0.9f || r.xLast - r.xFirst > 0.01f); }
 bool falling(const Run& r) { return r.n > 1 && r.xFirst - r.xLast > 5e-4f; }
 
 bool preciseOn(int r, float& x, float& sd) {
@@ -1112,7 +1116,9 @@ float capEstimate(const Run& run) {
     float tau = (run.tLast - run.tFirst) / 1000.0f / logf((1 - run.xFirst) / (1 - run.xLast));
     return tau / R;
   }
-  if (run.tB == -2 || run.xFirst > 0.9f) return run.tFirst / 1000.0f / (5 * R);   // upper bound
+  // upper bound: x went from <= 0.08 (empty or bled down) past 0.9 before the first usable
+  // sample, so tau < tFirst / ln(0.92 / 0.1) = tFirst / 2.2  (10M: about 450 pF)
+  if (run.tB == -2 || run.xFirst > 0.9f) return run.tFirst / 1000.0f / (2.2f * R);
   return -1;
 }
 
@@ -1517,7 +1523,7 @@ void measureAuto(Ctx& c) {
   // 1) probe on 1M (at most 2.5 uA): charging = capacitor, otherwise a steady ratio
   Run p = fastRun(RG_1M, 2000, F_FLAT | F_SLOW, 0.12f, 0.30f);
   if (!p.ok) { sendErr("measure", "ADS1220 not responding"); return; }
-  if (rising(p)) { measureCap(c, p); return; }
+  if (charging(p)) { measureCap(c, p); return; }
 
   int r;
   if (p.xInf > 0.99f) {
@@ -1526,7 +1532,7 @@ void measureAuto(Ctx& c) {
     if (e) { sendErr("measure", e); return; }
     Run q = fastRun(RG_10M, 500, F_FLAT, 0.45f, 0.80f);
     if (!q.ok) { sendErr("measure", "ADS1220 not responding"); return; }
-    if (rising(q)) { measureCap(c, q); return; }
+    if (charging(q)) { measureCap(c, q); return; }
     if (!(resistance(RG_10M, q.xInf) < 1e9f)) {
       // T1-T2 open: an NPN / N-MOSFET with its base / gate on T3?
       if (!measureTransistor(c)) printOpen(c, q.xInf);
