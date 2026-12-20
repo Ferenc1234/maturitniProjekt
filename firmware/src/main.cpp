@@ -1377,8 +1377,10 @@ void cmdLc() {
   double f1 = freqMeasure(300);
   int w1 = lastWindowCount;
   digitalWrite(CCAL_EN, LOW);
-  float c0 = (f0 > 0 && f1 > 0 && f1 < f0) ? C21_F / (float)((f0 / f1) * (f0 / f1) - 1) : NAN;
-  float l2 = (c0 > 0) ? 1 / (float)(4 * PI * PI * f0 * f0 * c0) : NAN;
+  if (!isfinite(f0)) f0 = 0;          // JSON has no NaN: 0 = not measured
+  if (!isfinite(f1)) f1 = 0;
+  float c0 = (f0 > 0 && f1 > 0 && f1 < f0) ? C21_F / (float)((f0 / f1) * (f0 / f1) - 1) : 0;
+  float l2 = (c0 > 0) ? 1 / (float)(4 * PI * PI * f0 * f0 * c0) : 0;
   out->printf("{\"t\":\"lc\",\"pcnt\":%d,\"api\":\"%s\",\"high\":%.3f,\"edges\":%d,\"f0\":%.0f,\"win0\":%d,"
               "\"f1\":%.0f,\"win1\":%d,\"c0\":%.4g,\"l2\":%.4g}\n",
               pcntReady ? 1 : 0, PCNT_NEW ? "new" : "legacy", highs / 20000.0f, edges, f0, w0, f1, w1, c0, l2);
@@ -1874,7 +1876,7 @@ void cmdZero(const char* what) {
       prefs.putFloat("copen", calCopen);
     }
     out->printf("{\"t\":\"zero\",\"what\":\"open\",\"g0\":%.4g,\"x\":%.6f,\"lcok\":%d,\"copen\":%.4g,\"c0\":%.4g,\"f0\":%.0f}\n",
-                calG0, x, lc.ok ? 1 : 0, calCopen, lc.c0, lc.f0);
+                calG0, x, lc.ok ? 1 : 0, calCopen, isfinite(lc.c0) ? lc.c0 : 0.0f, isfinite(lc.f0) ? lc.f0 : 0.0);
   } else {
     float rk = RANGES[RG_1K].ohms * x / (1 - x);
     if (rk > 5) { sendErr("zero", "T1 and T2 are not shorted (reads over 5 ohm)"); return; }
