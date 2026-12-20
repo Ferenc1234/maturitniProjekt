@@ -29,8 +29,8 @@
 //                      threshold with gate + drain on K). Only on explicit request.
 //   measure r          regulator test (78Lxx): IN on 1 (24 V source), GND on 2, OUT on 3
 //                      read through T3's own sense divider. Only on explicit request.
-//   zero open          calibration with empty terminals (leakage for > 1 MOhm, and the
-//                      socket/path capacitance for the LC method: needed for small capacitors)
+//   zero open          calibration with empty terminals (leakage for > 1 MOhm, and the node
+//                      capacitance for small capacitors: charge-area method, LC if it runs)
 //   zero short         calibration with T1-T2 shorted (contact resistance)
 //   lc                 LC oscillator check: FREQ_IN level/edges, f0, f1 (C21), C0, L2
 //   relay <1-5> <0|1>  switch one relay (interlocks in setRelay)
@@ -1392,10 +1392,118 @@ void printLcCap(Ctx& c, const LcResult& lc, float cx) {
               cx, lc.f0, lc.fx, lc.c0, calCopen, msSince(c));
 }
 
-// Before calling a part "open": look for a small capacitor with the LC method.
+// ---------- small capacitors without the LC oscillator: charge area on 10M (tester 0.9) ----------
+// The LC oscillator on the built boards does not run (R28 feeds IN- from IN+, not from the output),
+// so small capacitors are measured from the charging curve itself:
+//   1. discharge MEASURE_HIGH + part through S7 (L2 is a DC path to ground), mux off: the node floats
+//      and the ADS reads its start level x0
+//   2. switch to 10M exactly at a DRDY edge and record every 2 kSPS sample until it has settled
+//   3. area above the curve: S = sum (x_inf - y_k) * T = (x_inf - x0) * (tau + c)
+//      The ADS1220 sinc filter has nulls at the data rate, so the sum of its samples equals the
+//      integral of the input: the filter shape drops out, only a constant time offset c stays.
+//   4. C' = (S / (x_inf - x0)) / (R * x_inf)   (R * x_inf = 10M in parallel with the leakage)
+// c, the node's own capacitance and charge injection are the same every time: "zero open" stores
+// C' with empty terminals and every result subtracts it. Noise is a few fF per run; the limit is
+// how stable the socket/relay capacitance is (~0.5 pF) and R30 (1 %).
+float calCarea = 0;
+bool calCareaSet = false;
+const float AREA_MIN_F = 0.5e-12f;
+float areaBuf[1000];
+
+bool tankQuiet(int maxMs) {           // comparator bursts after the S7 dump: wait until FREQ_IN is still
+  if (!pcntReady) { delay(10); return true; }
+  int quiet = 0;
+  uint32_t t0 = millis();
+  while (millis() - t0 < (uint32_t)maxMs) {
+    pcntStop(); pcntClear(); pcntStart();
+    delayMicroseconds(1000);
+    pcntStop();
+    if (pcntRead() == 0) { if (++quiet >= 2) return true; } else quiet = 0;
+  }
+  return false;
+}
+
+bool areaRun(float& cOut) {
+  float x;
+  uint32_t ts;
+  adsFastStart();
+  muxOn(MUX_LC);                      // discharge through L2
+  delay(2);
+  muxOff();                           // node floats (leakage ~0.4 GOhm: drifts < 0.1 %/ms)
+  tankQuiet(30);
+  for (int i = 0; i < 3; i++) if (!adsSample(x, ts)) return false;   // filter settled on the float level
+  float x0 = 0;
+  for (int i = 0; i < 4; i++) { if (!adsSample(x, ts)) return false; x0 += x / 4; }
+  muxSet(RANGES[RG_10M].addr);        // EN still low: one write switches S1 on
+  bool edge = false;
+  uint32_t lim = (uint32_t)getCpuFrequencyMhz() * 1500, c0 = ESP.getCycleCount();
+  portENTER_CRITICAL(&freqMux);
+  while (ESP.getCycleCount() - c0 < lim) {
+    if (digitalRead(PIN_DRDY) == LOW) { digitalWrite(MUX_EN, HIGH); edge = true; break; }
+  }
+  portEXIT_CRITICAL(&freqMux);
+  uint32_t tStart = micros();
+  if (!edge) return false;
+  adsReadData();                      // conversion that ended at the switch
+  uint32_t tPrev = tStart;
+  int n = 0;
+  bool settled = false;
+  while (n < 1000) {
+    if (!adsSample(x, ts)) return false;
+    if (ts - tPrev > 800) return false;   // a conversion was missed: the sum would be wrong
+    tPrev = ts;
+    areaBuf[n++] = x;
+    if (n >= 48 && n % 16 == 0) {
+      float a = 0, b = 0;
+      for (int j = 0; j < 16; j++) { b += areaBuf[n - 1 - j]; a += areaBuf[n - 17 - j]; }
+      if (fabsf(b - a) / 16 < 3e-5f) { settled = true; break; }
+    }
+  }
+  if (!settled) return false;
+  float xinf = 0;
+  for (int j = 0; j < 16; j++) xinf += areaBuf[n - 1 - j] / 16;
+  if (!(xinf - x0 > 0.5f)) return false;
+  double T = (tPrev - tStart) / 1e6 / n;
+  double S = 0;
+  for (int k = 0; k < n; k++) S += (xinf - areaBuf[k]) * T;
+  cOut = (float)(S / (xinf - x0) / (RANGES[RG_10M].ohms * xinf));
+  return true;
+}
+
+// Mean of good runs and its standard error. Needs connectDut(); mux off afterwards.
+bool areaMeasure(int runs, float& c, float& se) {
+  float v[24];
+  int n = 0;
+  for (int i = 0; i < runs * 2 && n < runs && n < 24; i++) {
+    float ci;
+    if (areaRun(ci)) v[n++] = ci;
+  }
+  muxOff();
+  if (n < (runs + 1) / 2) return false;
+  float m = 0, q = 0;
+  for (int i = 0; i < n; i++) m += v[i] / n;
+  for (int i = 0; i < n; i++) q += (v[i] - m) * (v[i] - m);
+  c = m;
+  se = n > 1 ? sqrtf(q / (n - 1) / n) : 0;
+  return true;
+}
+
+void printAreaCap(Ctx& c, float cx, float se) {
+  out->printf("{\"t\":\"meas\",\"type\":\"capacitor\",\"farad\":%.4g,\"range\":\"10M\",\"dtms\":-1,\"rough\":0,\"below\":0,"
+              "\"method\":\"area\",\"se\":%.3g,\"node\":%.4g,\"ms\":%lu}\n", cx, se, calCarea, msSince(c));
+}
+
+// Before calling a part "open": look for a small capacitor (charge area; LC if it ever runs).
 void printOpen(Ctx& c, float x) {
-  int lcState = 0;   // 0 not tried / failed, 1 nothing above LC_MIN_F, 2 no socket zero yet
-  if (calCopenSet) {
+  int lcState = 0;   // 0 not tried / failed, 1 nothing above the limit, 2 no socket zero yet
+  if (calCareaSet) {
+    float cm, se;
+    if (areaMeasure(8, cm, se)) {
+      float cx = cm - calCarea;
+      if (cx > AREA_MIN_F && cx > 3 * se) { printAreaCap(c, cx, se); return; }
+      lcState = 1;
+    }
+  } else if (calCopenSet) {
     LcResult lc = lcMeasure(500);
     if (lc.ok) {
       float cx = lc.cPath - calCopen;
@@ -1421,6 +1529,10 @@ void printCap(Ctx& c, const Run& run, float C, float dt, int flag) {
   if (!(C > 0 && C < 1)) {
     sendErr("measure", "capacitor: no usable charging curve");
     return;
+  }
+  if (C < 2e-9f && calCareaSet) {    // small: the charge-area method is far more precise
+    float cm, se;
+    if (areaMeasure(6, cm, se) && cm - calCarea > AREA_MIN_F) { printAreaCap(c, cm - calCarea, se); return; }
   }
   if (C < 10e-9f && calCopenSet) {   // small: the LC method is far more precise than RC timing
     LcResult lc = lcMeasure(500);
@@ -1863,7 +1975,12 @@ void cmdZero(const char* what) {
   delay(open ? 20 : 5);
   bool ok = adsPrecise(8, x, sd);
   LcResult lc = {};
-  if (open && ok && x >= 0.95f) lc = lcMeasure(1500);   // socket capacitance, measured longer
+  float carea = 0, asd = 0;
+  bool aok = false;
+  if (open && ok && x >= 0.95f) {
+    lc = lcMeasure(1500);                              // socket capacitance (LC, if it runs)
+    aok = areaMeasure(16, carea, asd);                 // node capacitance for the charge-area method
+  }
   disconnectDut(c);
   if (!ok) { sendErr("zero", "ADS1220 not responding"); return; }
   if (open) {
@@ -1875,8 +1992,15 @@ void cmdZero(const char* what) {
       calCopenSet = true;
       prefs.putFloat("copen", calCopen);
     }
-    out->printf("{\"t\":\"zero\",\"what\":\"open\",\"g0\":%.4g,\"x\":%.6f,\"lcok\":%d,\"copen\":%.4g,\"c0\":%.4g,\"f0\":%.0f}\n",
-                calG0, x, lc.ok ? 1 : 0, calCopen, isfinite(lc.c0) ? lc.c0 : 0.0f, isfinite(lc.f0) ? lc.f0 : 0.0);
+    if (aok) {
+      calCarea = carea;
+      calCareaSet = true;
+      prefs.putFloat("carea", calCarea);
+    }
+    out->printf("{\"t\":\"zero\",\"what\":\"open\",\"g0\":%.4g,\"x\":%.6f,\"lcok\":%d,\"copen\":%.4g,\"c0\":%.4g,\"f0\":%.0f,"
+                "\"aok\":%d,\"carea\":%.4g,\"ase\":%.3g}\n",
+                calG0, x, lc.ok ? 1 : 0, calCopen, isfinite(lc.c0) ? lc.c0 : 0.0f, isfinite(lc.f0) ? lc.f0 : 0.0,
+                aok ? 1 : 0, carea, asd);
   } else {
     float rk = RANGES[RG_1K].ohms * x / (1 - x);
     if (rk > 5) { sendErr("zero", "T1 and T2 are not shorted (reads over 5 ohm)"); return; }
@@ -2090,6 +2214,8 @@ void setup() {
   calG0 = prefs.getFloat("g0", 0);
   calCopen = prefs.getFloat("copen", 0);
   calCopenSet = prefs.isKey("copen");
+  calCarea = prefs.getFloat("carea", 0);
+  calCareaSet = prefs.isKey("carea");
   freqInit();
 
   // Terminal taps: 0 dB range (0 to ~0.95 V) gives the finest steps near 0 V

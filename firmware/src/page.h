@@ -334,10 +334,12 @@ function showMeas(m) {
   } else if (m.type === 'capacitor') {
     line(box, 'mlabel', m.below ? 'Capacitor (very small)' : 'Capacitor');
     line(box, 'mval', (m.below ? '< ' : m.rough ? '≈ ' : '') + eng(m.farad, 'F', m.method === 'lc' && m.farad < 1e-11 ? 2 : 3));
-    if (m.method === 'lc') notes.push('LC oscillator', (m.f0 / 1e3).toFixed(1) + ' → ' + (m.fx / 1e3).toFixed(1) + ' kHz', 'socket ' + eng(m.copen, 'F', 3) + ' subtracted');
+    if (m.method === 'area') notes.push('charge area on 10 MΩ', '±' + eng(Math.max(m.se, 1e-14), 'F', 2), 'node ' + eng(m.node, 'F', 3) + ' subtracted');
+    else if (m.method === 'lc') notes.push('LC oscillator', (m.f0 / 1e3).toFixed(1) + ' → ' + (m.fx / 1e3).toFixed(1) + ' kHz', 'socket ' + eng(m.copen, 'F', 3) + ' subtracted');
     else notes.push('range ' + m.range);
     if (m.dtms > 0) notes.push('Δt ' + m.dtms.toFixed(1) + ' ms');
     line(box, 'mut', notes.join(' · '));
+    if (m.method === 'area' && m.farad < 100e-12) line(box, 'mut', 'Under 100 pF this can also be a diode or LED the wrong way round (its junction capacitance): turn it around to check.');
     if (m.below) line(box, 'mut warn', 'Only an upper limit: the method covers about 10 nF to 10 mF, below ~0.5 nF it cannot tell a capacitor from an empty socket.');
     else if (m.rough) line(box, 'mut warn', 'Rough value: outside the 10 nF – 10 mF range of this method.');
   } else if (m.type === 'diode') {
@@ -387,7 +389,7 @@ function showMeas(m) {
     line(box, 'mlabel', 'Nothing measurable');
     line(box, 'mval', 'Open');
     if (m.lc === 2) line(box, 'mut warn', 'Small capacitors need the socket zeroed once: Calibration → zero with empty terminals.');
-    line(box, 'mut', (m.lc === 1 ? 'Empty socket (nothing above 1 pF), ' : 'Empty socket, a capacitor below ~0.5 nF, ') + 'a diode or LED the wrong way round (anode goes to K), or an NPN with its base on 2 (slide it one hole to the right).');
+    line(box, 'mut', (m.lc === 1 ? 'Empty socket (nothing above 0.5 pF), ' : 'Empty socket, a capacitor below ~0.5 nF, ') + 'a diode or LED the wrong way round (anode goes to K), or an NPN with its base on 2 (slide it one hole to the right).');
   } else if (m.type === 'notransistor') {
     line(box, 'mlabel', 'No transistor action');
     line(box, 'mval', 'Gain below 1 both ways');
@@ -625,8 +627,9 @@ function showZero(m) {
   line(box, 'mlabel', 'Calibration saved');
   line(box, 'mval', m.what === 'short' ? 'Contacts ' + m.rk.toFixed(3) + ' Ω' : 'Leakage ' + (m.g0 > 0 ? eng(1 / m.g0, 'Ω', 3) : 'none'));
   if (m.what === 'open') {
-    if (m.lcok) line(box, 'mut', 'Socket capacitance ' + eng(m.copen, 'F', 3) + ' · LC oscillator ' + (m.f0 / 1e3).toFixed(1) + ' kHz, C0 ' + eng(m.c0, 'F', 3));
-    else line(box, 'mut warn', 'LC oscillator did not run: small capacitors cannot be measured (check FREQ_IN / TLV3201).');
+    if (m.aok) line(box, 'mut', 'Small capacitors: node ' + eng(m.carea, 'F', 4) + ' ±' + eng(Math.max(m.ase, 1e-14), 'F', 2) + ' stored (charge-area method).');
+    else line(box, 'mut warn', 'Node capacitance could not be measured: small capacitors stay "open".');
+    if (m.lcok) line(box, 'mut', 'LC oscillator ' + (m.f0 / 1e3).toFixed(1) + ' kHz, socket ' + eng(m.copen, 'F', 3));
   }
 }
 
