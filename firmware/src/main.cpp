@@ -32,6 +32,7 @@
 //   zero open          calibration with empty terminals (leakage for > 1 MOhm, and the
 //                      socket/path capacitance for the LC method: needed for small capacitors)
 //   zero short         calibration with T1-T2 shorted (contact resistance)
+//   lc                 LC oscillator check: FREQ_IN level/edges, f0, f1 (C21), C0, L2
 //   relay <1-5> <0|1>  switch one relay (interlocks in setRelay)
 //   alloff             all relays off
 //   led <0|1>          status LED (it is also on while any relay is on)
@@ -1302,8 +1303,9 @@ void pcntStart() { pcnt_counter_resume(PCNT_UNIT_0); }
 int pcntRead()   { int16_t v = 0; pcnt_get_counter_value(PCNT_UNIT_0, &v); return v; }
 #endif
 
-// Frequency in Hz, averaged over about totalMs in 15 ms windows (16-bit counter: 1.07 MHz
-// gives ~16 000 counts per window). Longer = less noise (about 1/sqrt(windows)).
+// Frequency in Hz, averaged over about totalMs in 10 ms windows (16-bit counter: fine up to
+// ~3 MHz; 1.07 MHz gives ~10 700 counts per window). Longer = less noise (~1/sqrt(windows)).
+int lastWindowCount = -1;
 double freqMeasure(int totalMs) {
   if (!pcntReady) return NAN;
   int64_t cnt = 0, us = 0;
@@ -1315,13 +1317,14 @@ double freqMeasure(int totalMs) {
     int64_t a = esp_timer_get_time();
     pcntStart();
     portEXIT_CRITICAL(&freqMux);
-    delayMicroseconds(15000);        // busy wait: a task switch here would overflow the counter
+    delayMicroseconds(10000);        // busy wait: a task switch here could overflow the counter
     portENTER_CRITICAL(&freqMux);
     pcntStop();
     int64_t b = esp_timer_get_time();
     portEXIT_CRITICAL(&freqMux);
     int v = pcntRead();
-    if (v < 0 || v > 30000) return NAN;   // overflowed or no clean count
+    lastWindowCount = v;
+    if (v < 0 || v > 30000) continue;     // overflowed window: skip it
     cnt += v;
     us += b - a;
   }
@@ -1352,6 +1355,33 @@ LcResult lcMeasure(int msX) {
     r.cPath = r.c0 * (float)((r.f0 / r.fx) * (r.f0 / r.fx) - 1);
   }
   return r;
+}
+
+// "lc": oscillator check without touching the terminals (tank alone and with C21).
+// Also polls FREQ_IN directly, so a dead counter and a dead oscillator can be told apart.
+void cmdLc() {
+  muxOff();
+  digitalWrite(CCAL_EN, LOW);
+  delay(5);
+  int highs = 0, edges = 0, last = digitalRead(FREQ_IN);
+  for (int i = 0; i < 20000; i++) {
+    int v = digitalRead(FREQ_IN);
+    highs += v;
+    if (v != last) edges++;
+    last = v;
+  }
+  double f0 = freqMeasure(300);
+  int w0 = lastWindowCount;
+  digitalWrite(CCAL_EN, HIGH);
+  delay(5);
+  double f1 = freqMeasure(300);
+  int w1 = lastWindowCount;
+  digitalWrite(CCAL_EN, LOW);
+  float c0 = (f0 > 0 && f1 > 0 && f1 < f0) ? C21_F / (float)((f0 / f1) * (f0 / f1) - 1) : NAN;
+  float l2 = (c0 > 0) ? 1 / (float)(4 * PI * PI * f0 * f0 * c0) : NAN;
+  out->printf("{\"t\":\"lc\",\"pcnt\":%d,\"api\":\"%s\",\"high\":%.3f,\"edges\":%d,\"f0\":%.0f,\"win0\":%d,"
+              "\"f1\":%.0f,\"win1\":%d,\"c0\":%.4g,\"l2\":%.4g}\n",
+              pcntReady ? 1 : 0, PCNT_NEW ? "new" : "legacy", highs / 20000.0f, edges, f0, w0, f1, w1, c0, l2);
 }
 
 void printLcCap(Ctx& c, const LcResult& lc, float cx) {
@@ -1968,6 +1998,8 @@ void handleLine(char* line) {
     float val = 0;
     sscanf(line, "%*s %11s %f", sub, &val);
     cmdBat(sub, val);
+  } else if (!strcmp(cmd, "lc")) {
+    cmdLc();
   } else if (!strcmp(cmd, "zero")) {
     char what[8] = "";
     sscanf(line, "%*s %7s", what);

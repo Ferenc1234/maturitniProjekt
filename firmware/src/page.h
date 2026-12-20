@@ -190,6 +190,9 @@ td+td{text-align:right}
   <h3>ADS1220 self-test</h3>
   <button class="sec" id="self">Run self-test</button><span id="selfok"></span>
   <table id="selft"></table>
+  <h3>LC oscillator</h3>
+  <button class="sec" id="lcbtn">Check oscillator</button>
+  <div id="lcres" class="mut" style="margin-top:6px"></div>
 </details>
 
 <section>
@@ -270,6 +273,7 @@ function handle(m) {
     case 'bat': showBat(m); break;
     case 'term': showTerm(m); break;
     case 'selftest': showSelf(m); break;
+    case 'lc': showLc(m); break;
     case 'err':
       log(m.cmd + ': ' + m.msg, true);
       if (m.cmd === 'measure' || m.cmd === 'zero') showError(m.msg);
@@ -700,6 +704,18 @@ function showTerm(m) {
                                     x.v.toFixed(3) + ' V']));
 }
 
+function showLc(m) {
+  const kHz = f => isFinite(f) && f > 0 ? (f / 1e3).toFixed(1) + ' kHz' : 'none';
+  let verdict;
+  if (!m.pcnt) verdict = 'Pulse counter did not start (firmware).';
+  else if (m.edges === 0) verdict = 'FREQ_IN does not toggle: stuck ' + (m.high > 0.5 ? 'HIGH' : 'LOW') + ' → the oscillator does not run (TLV3201, its supply, the tank or the FREQ_IN track).';
+  else if (!(m.f0 > 0)) verdict = 'FREQ_IN toggles but the counter reads nothing (last window ' + m.win0 + ').';
+  else verdict = 'Oscillator runs.';
+  $('lcres').textContent = verdict + ' f0 ' + kHz(m.f0) + ', with C21 ' + kHz(m.f1) +
+    (m.c0 > 0 ? ', C0 ' + eng(m.c0, 'F', 3) + ', L2 ' + eng(m.l2, 'H', 3) : '') +
+    ' · FREQ_IN high ' + Math.round(m.high * 100) + ' %, ' + m.edges + ' edges seen · counter ' + m.api;
+}
+
 function showSelf(m) {
   if (!m.spi) { badge('selfok', false, '', 'SPI FAIL'); rows('selft', [['registers read back', m.regs]]); return; }
   if (!m.drdy) { badge('selfok', false, '', 'NO DRDY'); rows('selft', [['registers read back', m.regs]]); return; }
@@ -735,6 +751,7 @@ $('zshort').onclick = () => startMeasure('zero short', 'Zeroing with K and A sho
 $('alloff').onclick = () => send('alloff');
 $('led').onclick = () => send('led ' + (ledOn ? 0 : 1));
 $('term').onclick = () => send('term');
+$('lcbtn').onclick = () => { $('lcres').textContent = 'measuring…'; send('lc'); };
 $('self').onclick = () => { $('selfok').innerHTML = ' running…'; send('selftest'); };
 
 send('hello');
