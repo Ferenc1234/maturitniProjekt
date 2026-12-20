@@ -158,7 +158,27 @@ td+td{text-align:right}
   <div class="mut warn" id="lowbat" style="margin-top:8px"></div>
   <div class="mut" id="usbnote" style="margin-top:8px"></div>
   <div class="mut" style="margin-top:8px">Firmware <span id="fw">&ndash;</span></div>
+  <div class="mut" id="lanline" style="margin-top:4px"></div>
 </section>
+
+<details id="wifisec">
+  <summary>Wi-Fi network</summary>
+  <div class="mut">Join your home Wi-Fi: then the page also opens from any device on that network (at <b>tester.local</b> or the address below), and the phone or laptop keeps its internet. The tester's own network stays on too.</div>
+  <div id="wifistate" style="margin:10px 0">&ndash;</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap">
+    <button class="sec" id="wscan">Find networks</button>
+    <select id="wlist" class="inp" style="min-width:160px"><option value="">&ndash;</option></select>
+  </div>
+  <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
+    <input id="wssid" type="text" class="inp" placeholder="Network name" autocomplete="off">
+    <input id="wpass" type="password" class="inp" placeholder="Password" autocomplete="off">
+  </div>
+  <div class="row" style="gap:8px;margin-top:8px">
+    <button class="go" id="wjoin">Join</button>
+    <button class="sec" id="wforget">Forget</button>
+  </div>
+  <div class="warn" style="margin-top:10px;font-size:13px">Anyone on that network can use the tester, relays included. Only join a network you trust.</div>
+</details>
 
 <details id="batsec">
   <summary>Battery</summary>
@@ -263,7 +283,7 @@ function send(cmd) {
 
 async function doSend(cmd) {
   const ctl = new AbortController();
-  const slow = /^(measure|zero|selftest)/.test(cmd);
+  const slow = /^(measure|zero|selftest|wifi scan)/.test(cmd);
   const timer = setTimeout(() => ctl.abort(), slow ? 20000 : 5000);
   try {
     const r = await fetch('/api?c=' + encodeURIComponent(cmd) + '&since=' + since,
@@ -293,6 +313,8 @@ function handle(m) {
       buildRelays();
       break;
     case 'status': showStatus(m); break;
+    case 'wifi': showWifi(m); break;
+    case 'wifiscan': showScan(m); break;
     case 'meas': showMeas(m); break;
     case 'zero': showZero(m); break;
     case 'bat': showBat(m); break;
@@ -760,6 +782,46 @@ function buildRelays() {
   });
 }
 
+// ---------- home Wi-Fi ----------
+const hex = t => Array.from(new TextEncoder().encode(t)).map(b => b.toString(16).padStart(2, '0')).join('');
+
+function showWifi(m) {
+  const st = {connected: 'Connected to ', connecting: 'Connecting to ', failed: 'Cannot join ', off: 'Not joined to a home network.'}[m.state] || m.state;
+  let t = m.state === 'off' ? st : st + m.sta;
+  if (m.state === 'connected') t += ' · ' + m.ip + ' (' + m.host + ') · ' + m.rssi + ' dBm';
+  if (m.state === 'failed') t += ': network not found or wrong password';
+  $('wifistate').textContent = t;
+  if (m.sta && !$('wssid').value) $('wssid').value = m.sta;
+  if (m.state === 'connecting') setTimeout(() => send('wifi'), 2500);
+  showLan(m.state, m.ip, m.host);
+}
+
+function showLan(state, ip, host) {
+  const el = $('lanline');
+  el.innerHTML = '';
+  if (state !== 'connected' || !ip) return;
+  el.append('Home Wi-Fi: ');
+  const a = document.createElement('a');
+  a.href = 'http://' + ip + '/';
+  a.textContent = ip;
+  el.append(a, ' · ' + (host || 'tester.local'));
+}
+
+function showScan(m) {
+  const sel = $('wlist');
+  sel.innerHTML = '';
+  const o0 = document.createElement('option');
+  o0.value = ''; o0.textContent = m.nets.length ? 'Pick a network…' : 'Nothing found';
+  sel.append(o0);
+  for (const n of m.nets.sort((a, b) => b.rssi - a.rssi)) {
+    const o = document.createElement('option');
+    o.value = n.ssid;
+    o.textContent = n.ssid + ' (' + n.rssi + ' dBm' + (n.open ? ', open' : '') + ')';
+    sel.append(o);
+  }
+  $('wscan').disabled = false;
+}
+
 function showStatus(m) {
   const pct = m.pct !== undefined ? m.pct : null;
   $('pct').textContent = pct === null ? m.vbat.toFixed(2) + ' V' : pct + ' %';
@@ -779,6 +841,7 @@ function showStatus(m) {
   ledOn = !!m.led;
   $('led').classList.toggle('on', ledOn);
   if (m.wifi) $('rssi').textContent = m.wifi.rssi === null ? '–' : m.wifi.rssi;
+  if (m.sta) showLan(m.sta.state, m.sta.ip, 'tester.local');
   relayOn = m.relays.map(x => !!x);
   relayOn.forEach((on, i) => {
     const sw = $('rel' + i);
@@ -865,6 +928,16 @@ $('lcbtn').onclick = () => { $('lcres').textContent = 'measuring…'; send('lc')
 $('self').onclick = () => { $('selfok').innerHTML = ' running…'; send('selftest'); };
 
 send('hello');
+send('wifi');
+$('wscan').onclick = () => { $('wscan').disabled = true; $('wlist').innerHTML = '<option>searching…</option>'; send('wifi scan'); };
+$('wlist').onchange = () => { if ($('wlist').value) { $('wssid').value = $('wlist').value; $('wpass').focus(); } };
+$('wjoin').onclick = () => {
+  const ss = $('wssid').value.trim();
+  if (!ss) { $('wifistate').textContent = 'Type or pick the network name first.'; return; }
+  send('wifi join ' + hex(ss) + ' ' + hex($('wpass').value));
+  $('wpass').value = '';
+};
+$('wforget').onclick = () => send('wifi forget');
 send('status');
 setInterval(() => { if (queued === 0) send('status'); }, 1000);
 setInterval(() => $('dot').classList.toggle('ok', Date.now() - lastOk < 3000), 500);

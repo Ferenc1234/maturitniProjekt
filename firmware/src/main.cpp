@@ -47,6 +47,10 @@
 //   bat stop           cancel the recording
 //   bat default        forget the learned curve
 //   bat rebuild        build the curve again from the saved recording
+//   wifi               Wi-Fi state: own network (AP) and the home network (station)
+//   wifi scan          list the networks in range
+//   wifi join <ssid hex> <password hex>   join a home network (saved in NVS, reconnects by itself)
+//   wifi forget        leave the home network and forget it
 // BTN2 on the board switches all relays off.
 
 #define FW_VERSION "tester 0.9"
@@ -56,12 +60,18 @@
 const char *AP_SSID = "Tester";              // the tester's own network
 const char *AP_PASS = "tester123";           // 8+ characters; anyone with it can switch relays
 #define TX_POWER WIFI_POWER_8_5dBm           // plenty for a phone a few metres away, smaller supply spikes
+// The tester can also join a home Wi-Fi (set from the page, saved in NVS): then the page is at
+// http://tester.local/ or the IP the router gave it, from any device on that network, and the
+// phone/laptop keeps its internet. The own network "Tester" stays on in parallel (AP + station).
+// Anyone on that network can then switch relays: only on a network you trust.
+const char *MDNS_NAME = "tester";
 
 #if ENABLE_WIFI
 #include <WiFi.h>
 #include <WebServer.h>
 #include <DNSServer.h>
 #include <esp_wifi.h>
+#include <ESPmDNS.h>
 #include "page.h"
 WebServer server(80);
 DNSServer dns;   // answers every name with the tester's address -> phone opens the page by itself
@@ -2222,6 +2232,136 @@ bool phoneRssi(int& rssi, int& clients) {
 }
 #endif
 
+// ---------- Wi-Fi: home network (station) ----------
+#if ENABLE_WIFI
+String staSsid, staPass;
+wl_status_t staLast = WL_IDLE_STATUS;
+uint32_t staBeganMs = 0;
+
+void jsonStr(Print& p, const String& v) {   // JSON string with quotes, control chars dropped
+  p.print('"');
+  for (size_t i = 0; i < v.length(); i++) {
+    char ch = v[i];
+    if (ch == '"' || ch == '\\') { p.print('\\'); p.print(ch); }
+    else if ((uint8_t)ch >= 0x20) p.print(ch);
+  }
+  p.print('"');
+}
+
+bool hexDecode(const char* h, String& out) {
+  out = "";
+  size_t n = strlen(h);
+  if (n % 2) return false;
+  for (size_t i = 0; i < n; i += 2) {
+    char b[3] = {h[i], h[i + 1], 0};
+    char* end;
+    long v = strtol(b, &end, 16);
+    if (*end) return false;
+    out += (char)v;
+  }
+  return true;
+}
+
+void staBegin() {
+  if (!staSsid.length()) return;
+  WiFi.begin(staSsid.c_str(), staPass.c_str());
+  WiFi.setAutoReconnect(true);
+  staBeganMs = millis();
+}
+
+const char* staState() {
+  if (!staSsid.length()) return "off";
+  wl_status_t st = WiFi.status();
+  if (st == WL_CONNECTED) return "connected";
+  if (st == WL_CONNECT_FAILED || st == WL_NO_SSID_AVAIL) return "failed";
+  return "connecting";
+}
+
+void printWifiState() {
+  out->print("{\"t\":\"wifi\",\"ap\":");
+  jsonStr(*out, AP_SSID);
+  out->printf(",\"apip\":\"%s\",\"sta\":", WiFi.softAPIP().toString().c_str());
+  jsonStr(*out, staSsid);
+  out->printf(",\"state\":\"%s\",\"ip\":\"%s\",\"rssi\":%d,\"ch\":%d,\"host\":\"%s.local\"}\n",
+              staState(), WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "",
+              WiFi.status() == WL_CONNECTED ? (int)WiFi.RSSI() : 0, (int)WiFi.channel(), MDNS_NAME);
+}
+
+void cmdWifi(const char* line) {
+  char sub[8] = "", a[80] = "", b[140] = "";
+  int n = sscanf(line, "%*s %7s %79s %139s", sub, a, b);
+  if (n < 1) { printWifiState(); return; }
+  if (!strcmp(sub, "scan")) {
+    int k = WiFi.scanNetworks();     // ~2-4 s; the own network keeps running
+    out->print("{\"t\":\"wifiscan\",\"nets\":[");
+    int shown = 0;
+    for (int i = 0; i < k && shown < 20; i++) {
+      String ss = WiFi.SSID(i);
+      if (!ss.length()) continue;
+      bool dup = false;
+      for (int j = 0; j < i; j++) if (WiFi.SSID(j) == ss) { dup = true; break; }
+      if (dup) continue;
+      out->print(shown++ ? ",{\"ssid\":" : "{\"ssid\":");
+      jsonStr(*out, ss);
+      out->printf(",\"rssi\":%d,\"open\":%d}", (int)WiFi.RSSI(i), WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? 1 : 0);
+    }
+    out->println("]}");
+    WiFi.scanDelete();
+    return;
+  }
+  if (!strcmp(sub, "join")) {
+    String ss, pw;
+    if (n < 2 || !hexDecode(a, ss) || !ss.length() || ss.length() > 32 || (n >= 3 && !hexDecode(b, pw)) || pw.length() > 63) {
+      sendErr("wifi", "use: wifi join <ssid hex> <password hex>");
+      return;
+    }
+    staSsid = ss;
+    staPass = pw;
+    prefs.putString("wssid", staSsid);
+    prefs.putString("wpass", staPass);
+    WiFi.disconnect(false);
+    delay(50);
+    staBegin();
+    staLast = WL_IDLE_STATUS;
+    printWifiState();
+    return;
+  }
+  if (!strcmp(sub, "forget")) {
+    staSsid = "";
+    staPass = "";
+    prefs.remove("wssid");
+    prefs.remove("wpass");
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false);
+    printWifiState();
+    return;
+  }
+  sendErr("wifi", "use: wifi | wifi scan | wifi join <ssid hex> <password hex> | wifi forget");
+}
+
+// Tell the page when the home network connects or drops; mDNS again after each connect.
+void wifiTick() {
+  static uint32_t last = 0;
+  if (millis() - last < 500) return;
+  last = millis();
+  if (!staSsid.length()) return;
+  wl_status_t st = WiFi.status();
+  if (st == staLast) return;
+  char msg[64];
+  if (st == WL_CONNECTED) {
+    snprintf(msg, sizeof(msg), "home Wi-Fi: %s.local / %s", MDNS_NAME, WiFi.localIP().toString().c_str());
+    MDNS.end();
+    if (MDNS.begin(MDNS_NAME)) MDNS.addService("http", "tcp", 80);
+    sendEvent(msg);
+  } else if (staLast == WL_CONNECTED) {
+    sendEvent("home Wi-Fi lost, reconnecting");
+  } else if (st == WL_NO_SSID_AVAIL || st == WL_CONNECT_FAILED) {
+    sendEvent("home Wi-Fi: network not found or wrong password");
+  }
+  staLast = st;
+}
+#endif
+
 // ---------- commands ----------
 void cmdHello() {
   out->printf("{\"t\":\"hello\",\"fw\":\"%s\",\"termLimit\":%.2f,\"relayMaxS\":%lu,\"ev\":%lu,\"relays\":[",
@@ -2264,6 +2404,8 @@ void cmdStatus() {
     out->printf(",\"wifi\":{\"clients\":%d,\"rssi\":%d}", clients, rssi);
   else
     out->printf(",\"wifi\":{\"clients\":%d,\"rssi\":null}", clients);
+  out->printf(",\"sta\":{\"state\":\"%s\",\"ip\":\"%s\"}", staState(),
+              WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "");
 #endif
   out->println("}");
 }
@@ -2322,6 +2464,10 @@ void handleLine(char* line) {
     float val = 0;
     sscanf(line, "%*s %11s %f", sub, &val);
     cmdBat(sub, val);
+#if ENABLE_WIFI
+  } else if (!strcmp(cmd, "wifi")) {
+    cmdWifi(line);
+#endif
   } else if (!strcmp(cmd, "lc")) {
     cmdLc();
   } else if (!strcmp(cmd, "zero")) {
@@ -2345,7 +2491,7 @@ void httpApi() {
   TextBuffer buf;
   String c = server.arg("c");
   if (c.length()) {
-    char line[64];
+    char line[360];
     strlcpy(line, c.c_str(), sizeof(line));
     out = &buf;
     handleLine(line);
@@ -2359,12 +2505,16 @@ void httpApi() {
 // Any other address (the phone's internet checks included) -> the control page.
 // That makes the phone show its "sign in to network" page, which is ours.
 void httpRedirect() {
-  server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
+  IPAddress here = server.client().localIP();   // the interface the request came in on
+  server.sendHeader("Location", "http://" + (here == WiFi.softAPIP() ? WiFi.softAPIP() : here).toString() + "/", true);
   server.send(302, "text/plain", "");
 }
 
 void startWifi() {
-  WiFi.mode(WIFI_AP);
+  staSsid = prefs.getString("wssid", "");
+  staPass = prefs.getString("wpass", "");
+  WiFi.mode(WIFI_AP_STA);          // own network + (optionally) the home network
+  WiFi.setHostname(MDNS_NAME);
   if (!WiFi.softAP(AP_SSID, AP_PASS)) {
     Serial.println("{\"t\":\"event\",\"msg\":\"Wi-Fi network failed to start (password 8+ characters?)\"}");
     return;
@@ -2376,6 +2526,8 @@ void startWifi() {
   server.on("/api", httpApi);
   server.onNotFound(httpRedirect);
   server.begin();
+  if (MDNS.begin(MDNS_NAME)) MDNS.addService("http", "tcp", 80);
+  staBegin();
 }
 #endif
 
@@ -2432,7 +2584,7 @@ void setup() {
 
 void loop() {
   // commands from USB (tester-ui.html)
-  static char buf[64];
+  static char buf[360];
   static int len = 0;
   while (Serial.available()) {
     char c = (char)Serial.read();
@@ -2450,6 +2602,7 @@ void loop() {
 #if ENABLE_WIFI
   dns.processNextRequest();
   server.handleClient();
+  wifiTick();
 #endif
 
   // relay coil time limit

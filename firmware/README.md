@@ -21,6 +21,7 @@ Projekt pro **PlatformIO** (VS Code) pro ESP32-S3FN8 na desce testeru. Pravidla,
 ## Ovládání
 
 - **Wi-Fi:** tester vytvoří vlastní síť `Tester` s heslem `tester123` (změnit v `main.cpp`, kdo zná heslo, může spínat relé). Po připojení telefonu se stránka otevře sama, jinak `http://192.168.4.1/`.
+- **Domácí Wi-Fi:** v sekci *Wi-Fi network* na stránce lze tester připojit k domácí síti (jméno a heslo se uloží do NVS, po startu se připojí sám). Pak je stránka dostupná z celé sítě na `http://tester.local/` nebo na IP adrese z routeru (ukazuje ji stránka i událost v logu) a telefon/notebook zůstává na internetu. Vlastní síť `Tester` běží dál souběžně. Kdokoli v té síti může tester ovládat včetně relé: jen v důvěryhodné síti.
 - **USB:** stejné příkazy po řádcích přes sériovou linku (115200 Bd), odpovědi jsou řádky JSON. Wi-Fi stránka volá `GET /api?c=<příkaz>` a dostává totéž.
 - **Měření je zablokované, když je připojené USB** (pravidlo 8: nabíječka spojuje GND se zemí). Pro zkoušky na stole lze vypnout `BLOCK_MEASURE_ON_USB`.
 - Wi-Fi zůstává zapnutá i během měření (vysílá jen krátké beacony). Jde o odchylku od pravidla 9, vliv na šum se dá porovnat se sestavením `ENABLE_WIFI 0`.
@@ -37,6 +38,7 @@ Projekt pro **PlatformIO** (VS Code) pro ESP32-S3FN8 na desce testeru. Pravidla,
 | `measure k` | TL431: K na 1 (zdroj 24 V), A na 2, REF na 3 (rozmítání buzením), výsledek U_ref |
 | `measure p` | potenciometr / trimr: konce na 1 a 2, jezdec na 3 → odpor dráhy a poloha jezdce |
 | `lc` | kontrola LC oscilátoru (FREQ_IN, f₀, f s C21) |
+| `wifi`, `wifi scan`, `wifi join <ssid hex> <heslo hex>`, `wifi forget` | stav vlastní a domácí sítě, hledání sítí, připojení / zapomenutí domácí sítě (jméno a heslo v hexu kvůli mezerám a znakům) |
 | `zero open` / `zero short` | kalibrace s prázdnými svorkami (svod) / se zkratem K–A (přechodový odpor) |
 | `bat …` | baterie: `bat`, `bat rint`, `bat dmm <V>`, `bat start`, `bat stop`, `bat default`, `bat rebuild` |
 | `hello`, `status` | verze, seznam relé, kalibrace / stav baterie, USB, tlačítek, relé |
