@@ -3,6 +3,14 @@
 #include <Preferences.h>
 #include <esp_arduino_version.h>
 #include <esp_sleep.h>
+#include <esp_timer.h>
+#if __has_include("driver/pulse_cnt.h")   // pulse counter: new API (core 3+), old one on core 2
+#include "driver/pulse_cnt.h"
+#define PCNT_NEW 1
+#else
+#include "driver/pcnt.h"
+#define PCNT_NEW 0
+#endif
 
 // Firmware for the component tester (bring-up + first measurements).
 // Two ways to control it, same commands and the same JSON answers:
@@ -21,7 +29,8 @@
 //                      threshold with gate + drain on K). Only on explicit request.
 //   measure r          regulator test (78Lxx): IN on 1 (24 V source), GND on 2, OUT on 3
 //                      read through T3's own sense divider. Only on explicit request.
-//   zero open          calibration with empty terminals (leakage, for > 1 MOhm)
+//   zero open          calibration with empty terminals (leakage for > 1 MOhm, and the
+//                      socket/path capacitance for the LC method: needed for small capacitors)
 //   zero short         calibration with T1-T2 shorted (contact resistance)
 //   relay <1-5> <0|1>  switch one relay (interlocks in setRelay)
 //   alloff             all relays off
@@ -1234,8 +1243,138 @@ unsigned long msSince(const Ctx& c) { return millis() - c.t0; }
 // Raw readings of the transistor check, sent with the result so a wrong decision can be traced
 char rawInfo[200] = "";
 
+// ---------- LC oscillator: small capacitors (tester 0.9) ----------
+// TLV3201 + L2 22 uH || C20 1 nF (~1.07 MHz) -> FREQ_IN (IO48) -> PCNT. The part joins the tank
+// through mux S7 (LC_NODE -> MEASURE_HIGH -> K2 rest -> K_ISO1 -> T1). Every measurement
+// calibrates itself: f0 tank alone, f1 with C21 (1 nF 1 %) -> C0; fx with S7 on -> C of the path.
+// The path with empty terminals (relays, mux, tracks, socket) is stored by "zero open".
+const int FREQ_IN = 48;
+const int CCAL_EN = 36;
+const float C21_F = 1.0e-9f;
+const float LC_MIN_F = 1.0e-12f;   // below this: open (raise if an empty socket ever reads above it)
+float calCopen = 0;
+bool calCopenSet = false;
+bool pcntReady = false;
+portMUX_TYPE freqMux = portMUX_INITIALIZER_UNLOCKED;
+
+#if PCNT_NEW
+pcnt_unit_handle_t pcntUnit = nullptr;
+void freqInit() {
+  pinMode(FREQ_IN, INPUT);
+  pcnt_unit_config_t ucfg = {};
+  ucfg.low_limit = -1;
+  ucfg.high_limit = 32767;
+  pcnt_channel_handle_t ch = nullptr;
+  pcnt_chan_config_t ccfg = {};
+  ccfg.edge_gpio_num = FREQ_IN;
+  ccfg.level_gpio_num = -1;
+  pcntReady = pcnt_new_unit(&ucfg, &pcntUnit) == ESP_OK &&
+              pcnt_new_channel(pcntUnit, &ccfg, &ch) == ESP_OK &&
+              pcnt_channel_set_edge_action(ch, PCNT_CHANNEL_EDGE_ACTION_INCREASE, PCNT_CHANNEL_EDGE_ACTION_HOLD) == ESP_OK &&
+              pcnt_unit_enable(pcntUnit) == ESP_OK;
+}
+void pcntStop()  { pcnt_unit_stop(pcntUnit); }
+void pcntClear() { pcnt_unit_clear_count(pcntUnit); }
+void pcntStart() { pcnt_unit_start(pcntUnit); }
+int pcntRead()   { int v = 0; pcnt_unit_get_count(pcntUnit, &v); return v; }
+#else
+void freqInit() {
+  pinMode(FREQ_IN, INPUT);
+  pcnt_config_t cfg = {};
+  cfg.pulse_gpio_num = FREQ_IN;
+  cfg.ctrl_gpio_num = PCNT_PIN_NOT_USED;
+  cfg.lctrl_mode = PCNT_MODE_KEEP;
+  cfg.hctrl_mode = PCNT_MODE_KEEP;
+  cfg.pos_mode = PCNT_COUNT_INC;   // rising edges
+  cfg.neg_mode = PCNT_COUNT_DIS;
+  cfg.counter_h_lim = 32767;
+  cfg.counter_l_lim = -1;
+  cfg.unit = PCNT_UNIT_0;
+  cfg.channel = PCNT_CHANNEL_0;
+  pcntReady = pcnt_unit_config(&cfg) == ESP_OK;
+  pcnt_filter_disable(PCNT_UNIT_0);
+  pcnt_counter_pause(PCNT_UNIT_0);
+  pcnt_counter_clear(PCNT_UNIT_0);
+}
+void pcntStop()  { pcnt_counter_pause(PCNT_UNIT_0); }
+void pcntClear() { pcnt_counter_clear(PCNT_UNIT_0); }
+void pcntStart() { pcnt_counter_resume(PCNT_UNIT_0); }
+int pcntRead()   { int16_t v = 0; pcnt_get_counter_value(PCNT_UNIT_0, &v); return v; }
+#endif
+
+// Frequency in Hz, averaged over about totalMs in 15 ms windows (16-bit counter: 1.07 MHz
+// gives ~16 000 counts per window). Longer = less noise (about 1/sqrt(windows)).
+double freqMeasure(int totalMs) {
+  if (!pcntReady) return NAN;
+  int64_t cnt = 0, us = 0;
+  uint32_t t0 = millis();
+  while (millis() - t0 < (uint32_t)totalMs) {
+    pcntStop();
+    pcntClear();
+    portENTER_CRITICAL(&freqMux);
+    int64_t a = esp_timer_get_time();
+    pcntStart();
+    portEXIT_CRITICAL(&freqMux);
+    delayMicroseconds(15000);        // busy wait: a task switch here would overflow the counter
+    portENTER_CRITICAL(&freqMux);
+    pcntStop();
+    int64_t b = esp_timer_get_time();
+    portEXIT_CRITICAL(&freqMux);
+    int v = pcntRead();
+    if (v < 0 || v > 30000) return NAN;   // overflowed or no clean count
+    cnt += v;
+    us += b - a;
+  }
+  return us > 0 ? cnt * 1e6 / (double)us : NAN;
+}
+
+struct LcResult { bool ok; double f0, f1, fx; float c0, cPath; };
+
+// connectDut() done; the mux is off on return. msX = time spent on fx (longer = less noise).
+LcResult lcMeasure(int msX) {
+  LcResult r = {};
+  muxOff();
+  digitalWrite(CCAL_EN, LOW);
+  delay(5);
+  r.f0 = freqMeasure(250);
+  digitalWrite(CCAL_EN, HIGH);
+  delay(5);
+  r.f1 = freqMeasure(250);
+  digitalWrite(CCAL_EN, LOW);
+  muxOn(MUX_LC);
+  delay(10);
+  r.fx = freqMeasure(msX);
+  muxOff();
+  // no oscillation (a resistor or big capacitor kills it) or a coil (fx above f0): not usable
+  r.ok = r.f0 > 2e5 && r.f1 > 1e5 && r.f1 < r.f0 * 0.99 && r.fx > 5e4 && r.fx <= r.f0 * 1.0005;
+  if (r.ok) {
+    r.c0 = C21_F / (float)((r.f0 / r.f1) * (r.f0 / r.f1) - 1);
+    r.cPath = r.c0 * (float)((r.f0 / r.fx) * (r.f0 / r.fx) - 1);
+  }
+  return r;
+}
+
+void printLcCap(Ctx& c, const LcResult& lc, float cx) {
+  out->printf("{\"t\":\"meas\",\"type\":\"capacitor\",\"farad\":%.4g,\"range\":\"LC\",\"dtms\":-1,\"rough\":0,\"below\":0,"
+              "\"method\":\"lc\",\"f0\":%.0f,\"fx\":%.0f,\"c0\":%.4g,\"copen\":%.4g,\"ms\":%lu}\n",
+              cx, lc.f0, lc.fx, lc.c0, calCopen, msSince(c));
+}
+
+// Before calling a part "open": look for a small capacitor with the LC method.
 void printOpen(Ctx& c, float x) {
-  out->printf("{\"t\":\"meas\",\"type\":\"open\",\"x\":%.6f,\"raw\":\"%s\",\"ms\":%lu}\n", x, rawInfo, msSince(c));
+  int lcState = 0;   // 0 not tried / failed, 1 nothing above LC_MIN_F, 2 no socket zero yet
+  if (calCopenSet) {
+    LcResult lc = lcMeasure(500);
+    if (lc.ok) {
+      float cx = lc.cPath - calCopen;
+      if (cx > LC_MIN_F) { printLcCap(c, lc, cx); return; }
+      lcState = 1;
+    }
+  } else {
+    lcState = 2;
+  }
+  out->printf("{\"t\":\"meas\",\"type\":\"open\",\"x\":%.6f,\"lc\":%d,\"raw\":\"%s\",\"ms\":%lu}\n",
+              x, lcState, rawInfo, msSince(c));
 }
 
 void printRes(Ctx& c, int r, float x, float sd) {
@@ -1250,6 +1389,10 @@ void printCap(Ctx& c, const Run& run, float C, float dt, int flag) {
   if (!(C > 0 && C < 1)) {
     sendErr("measure", "capacitor: no usable charging curve");
     return;
+  }
+  if (C < 10e-9f && calCopenSet) {   // small: the LC method is far more precise than RC timing
+    LcResult lc = lcMeasure(500);
+    if (lc.ok && lc.cPath - calCopen > LC_MIN_F) { printLcCap(c, lc, lc.cPath - calCopen); return; }
   }
   out->printf("{\"t\":\"meas\",\"type\":\"capacitor\",\"farad\":%.4g,\"range\":\"%s\",\"dtms\":%.2f,"
               "\"rough\":%d,\"below\":%d,\"ms\":%lu}\n",
@@ -1687,13 +1830,21 @@ void cmdZero(const char* what) {
   muxOn(RANGES[open ? RG_10M : RG_1K].addr);
   delay(open ? 20 : 5);
   bool ok = adsPrecise(8, x, sd);
+  LcResult lc = {};
+  if (open && ok && x >= 0.95f) lc = lcMeasure(1500);   // socket capacitance, measured longer
   disconnectDut(c);
   if (!ok) { sendErr("zero", "ADS1220 not responding"); return; }
   if (open) {
     if (x < 0.95f) { sendErr("zero", "the terminals are not empty (reads below ~190 MOhm)"); return; }
     calG0 = constrain((1 - x) / (RANGES[RG_10M].ohms * x), -2e-9f, 2e-8f);
     prefs.putFloat("g0", calG0);
-    out->printf("{\"t\":\"zero\",\"what\":\"open\",\"g0\":%.4g,\"x\":%.6f}\n", calG0, x);
+    if (lc.ok) {
+      calCopen = lc.cPath;
+      calCopenSet = true;
+      prefs.putFloat("copen", calCopen);
+    }
+    out->printf("{\"t\":\"zero\",\"what\":\"open\",\"g0\":%.4g,\"x\":%.6f,\"lcok\":%d,\"copen\":%.4g,\"c0\":%.4g,\"f0\":%.0f}\n",
+                calG0, x, lc.ok ? 1 : 0, calCopen, lc.c0, lc.f0);
   } else {
     float rk = RANGES[RG_1K].ohms * x / (1 - x);
     if (rk > 5) { sendErr("zero", "T1 and T2 are not shorted (reads over 5 ohm)"); return; }
@@ -1725,7 +1876,8 @@ void cmdHello() {
     out->printf("%s{\"n\":%d,\"name\":\"%s\",\"pin\":%d,\"action\":\"%s\"}",
                 i ? "," : "", i + 1, RELAYS[i].name, RELAYS[i].pin, RELAYS[i].action);
   }
-  out->printf("],\"cal\":{\"rk\":%.4f,\"g0\":%.4g},\"usbBlock\":%d}\n", calRk, calG0, BLOCK_MEASURE_ON_USB);
+  out->printf("],\"cal\":{\"rk\":%.4f,\"g0\":%.4g,\"copen\":%.4g,\"copenSet\":%d},\"usbBlock\":%d}\n",
+              calRk, calG0, calCopen, calCopenSet ? 1 : 0, BLOCK_MEASURE_ON_USB);
 }
 
 void cmdStatus() {
@@ -1902,6 +2054,9 @@ void setup() {
   prefs.begin("tester", false);  // calibration survives power-off
   calRk = prefs.getFloat("rk", 0);
   calG0 = prefs.getFloat("g0", 0);
+  calCopen = prefs.getFloat("copen", 0);
+  calCopenSet = prefs.isKey("copen");
+  freqInit();
 
   // Terminal taps: 0 dB range (0 to ~0.95 V) gives the finest steps near 0 V
   for (int i = 0; i < 3; i++) analogSetPinAttenuation(ADC_T[i], ADC_0db);
