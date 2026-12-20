@@ -898,7 +898,11 @@ const uint8_t MUX_OPEN = 0b101;   // S6, not connected
 const uint8_t MUX_LC   = 0b110;   // S7, LC tank: DC path to GND through L2 (freewheel for coils)
 
 float calRk = 0;   // ohm: relay + socket contacts in series with the part (zero with T1-T2 shorted)
-float calG0 = 0;   // S: leakage of the measuring node (zero with empty terminals)
+float calG0 = 0;   // S: leakage of the measuring node (zero with empty terminals), 20 SPS mode
+// The ADS1220 input (PGA bypassed) loads the node much more in turbo 2 kSPS mode: on the board an
+// empty socket reads x 0.90 on 10M / 0.988 on 1M in fast runs (~85 MOhm) but 0.977 on 10M in
+// 20 SPS mode (~440 MOhm). Fast-run decisions use this conductance (stored by "zero open").
+float calGf = 1.1e-8f;
 
 struct Ctx {
   unsigned long t0;
@@ -979,6 +983,15 @@ float adsVolts(uint8_t reg0, int n) {
     delay(2);
   }
   return NAN;
+}
+
+// Resistance from a fast (2 kSPS) run: corrected with the fast-mode input conductance
+float resistanceFast(int r, float x) {
+  if (x <= 0) return 0;
+  float g = (1 - x) / (RANGES[r].ohms * x) - calGf;
+  if (g <= 1e-10f) return 1e30f;
+  float R = 1 / g - calRk;
+  return R < 0 ? 0 : R;
 }
 
 float resistance(int r, float x) {
@@ -1568,7 +1581,16 @@ void printCap(Ctx& c, const Run& run, float C, float dt, int flag) {
   }
   if (C < 2e-9f && calCareaSet) {    // small: the charge-area method is far more precise
     float cm, se;
-    if (areaMeasure(6, cm, se) && cm - calCarea > AREA_MIN_F) { printAreaCap(c, cm - calCarea, se); return; }
+    if (areaMeasure(6, cm, se)) {
+      float cx = cm - calCarea;
+      if (cx > AREA_MIN_F && cx > 4 * se) { printAreaCap(c, cx, se); return; }
+      // it sees nothing: the RC estimate came from the node itself, not from a part
+      snprintf(rawInfo, sizeof(rawInfo), "RC estimate %.1f pF, area %.2f pF - node %.2f pF = %.2f pF (±%.3f)",
+               C * 1e12f, cm * 1e12f, calCarea * 1e12f, cx * 1e12f, se * 1e12f);
+      out->printf("{\"t\":\"meas\",\"type\":\"open\",\"x\":%.6f,\"lc\":1,\"raw\":\"%s\",\"ms\":%lu}\n",
+                  run.xInf, rawInfo, msSince(c));
+      return;
+    }
   }
   if (C < 10e-9f && calCopenSet) {   // small: the LC method is far more precise than RC timing
     LcResult lc = lcMeasure(500);
@@ -2030,7 +2052,7 @@ bool measureWiper(Ctx& c, int r, float R1, bool verbose) {
 void measurePot(Ctx& c) {
   Run p = fastRun(RG_1M, 2000, F_FLAT | F_SLOW, 0.12f, 0.30f);
   if (!p.ok) { sendErr("measure", "ADS1220 not responding"); return; }
-  float R0 = resistance(RG_1M, p.xInf);
+  float R0 = resistanceFast(RG_1M, p.xInf);
   if (!(R0 < 1e8f)) { printHint(c, "no track between 1 and 2: the two end legs go on 1 and 2, the wiper on 3"); return; }
   int r = bestRangeR(R0);
   float x1, sd1;
@@ -2100,7 +2122,7 @@ void measureAuto(Ctx& c) {
   if (charging(p)) { measureCap(c, p); return; }
 
   int r;
-  if (p.xInf > 0.99f) {
+  if (!(resistanceFast(RG_1M, p.xInf) < 100e6f)) {   // above ~100 MOhm on 1M: open for this range
     // looks open on 1M: small capacitors (already full) and > 100 MOhm show up on 10M
     const char* e = rearm();
     if (e) { sendErr("measure", e); return; }
@@ -2111,18 +2133,20 @@ void measureAuto(Ctx& c) {
     // charge sharing after rearm left it, so a "small capacitor" decision from this run is
     // unreliable (0.9 showed ~496 pF on an empty socket). Small ones: area method in printOpen.
     if (charging(q) && q.xFirst < 0.45f) { measureCap(c, q); return; }
-    if (!(resistance(RG_10M, q.xInf) < 1e9f)) {
+    if (!(resistanceFast(RG_10M, q.xInf) < 1e9f)) {
       // T1-T2 open: an NPN / N-MOSFET with its base / gate on T3?
       if (!measureTransistor(c)) printOpen(c, q.xInf);
       return;
     }
     r = RG_10M;
   } else {
-    r = bestRangeR(resistance(RG_1M, p.xInf));
+    r = bestRangeR(resistanceFast(RG_1M, p.xInf));
     // the best range drives more current: look again for slow charging or a coil
     Run q = fastRun(r, 100, F_FLAT | F_RISE, 0.12f, 0.30f);
     if (!q.ok) { sendErr("measure", "ADS1220 not responding"); return; }
-    if (rising(q)) { measureCap(c, q); return; }
+    // slow charging on the best range: a capacitor (in parallel with a resistance). A clear rise,
+    // not ~1 mV of drift (that took an empty socket into the capacitor branch on the board).
+    if (rising(q) && q.xLast - q.xFirst > 0.003f) { measureCap(c, q); return; }
     if (falling(q)) c.inductive = true;
   }
 
@@ -2138,7 +2162,7 @@ void measureAuto(Ctx& c) {
   bool nonlinear = false;
   if (x1 > 0.02f && x1 < 0.98f) {
     if (r == RG_10M) {
-      if (p.xInf < 0.999f) nonlinear = fabsf(resistance(RG_1M, p.xInf) / R1 - 1) > 0.10f;
+      if (resistanceFast(RG_1M, p.xInf) < 1e9f) nonlinear = fabsf(resistanceFast(RG_1M, p.xInf) / R1 - 1) > 0.10f;
     } else {
       int r2 = r == RG_1K ? RG_10K : r - 1;
       Run q = fastRun(r2, 100, F_FLAT | F_RISE, 0.12f, 0.30f);
@@ -2197,7 +2221,10 @@ void cmdZero(const char* what) {
   LcResult lc = {};
   float carea = 0, asd = 0;
   bool aok = false;
+  float gf = NAN;
   if (open && ok && x >= 0.95f) {
+    Run f = fastRun(RG_10M, 500, F_FLAT, 0.45f, 0.80f);   // fast-mode input load
+    if (f.ok && f.xInf > 0.5f) gf = (1 - f.xInf) / (RANGES[RG_10M].ohms * f.xInf);
     lc = lcMeasure(1500);                              // socket capacitance (LC, if it runs)
     aok = areaMeasure(12, carea, asd);                 // node capacitance for the charge-area method
   }
@@ -2207,6 +2234,10 @@ void cmdZero(const char* what) {
     if (x < 0.95f) { sendErr("zero", "the terminals are not empty (reads below ~190 MOhm)"); return; }
     calG0 = constrain((1 - x) / (RANGES[RG_10M].ohms * x), -2e-9f, 2e-8f);
     prefs.putFloat("g0", calG0);
+    if (gf > 0 && gf < 1e-7f) {
+      calGf = gf;
+      prefs.putFloat("gf", calGf);
+    }
     if (lc.ok) {
       calCopen = lc.cPath;
       calCopenSet = true;
@@ -2218,9 +2249,9 @@ void cmdZero(const char* what) {
       prefs.putFloat("carea", calCarea);
     }
     out->printf("{\"t\":\"zero\",\"what\":\"open\",\"g0\":%.4g,\"x\":%.6f,\"lcok\":%d,\"copen\":%.4g,\"c0\":%.4g,\"f0\":%.0f,"
-                "\"aok\":%d,\"carea\":%.4g,\"ase\":%.3g}\n",
+                "\"aok\":%d,\"carea\":%.4g,\"ase\":%.3g,\"gf\":%.4g}\n",
                 calG0, x, lc.ok ? 1 : 0, calCopen, isfinite(lc.c0) ? lc.c0 : 0.0f, isfinite(lc.f0) ? lc.f0 : 0.0,
-                aok ? 1 : 0, carea, asd);
+                aok ? 1 : 0, carea, asd, calGf);
   } else {
     float rk = RANGES[RG_1K].ohms * x / (1 - x);
     if (rk > 5) { sendErr("zero", "T1 and T2 are not shorted (reads over 5 ohm)"); return; }
@@ -2382,8 +2413,8 @@ void cmdHello() {
     out->printf("%s{\"n\":%d,\"name\":\"%s\",\"pin\":%d,\"action\":\"%s\"}",
                 i ? "," : "", i + 1, RELAYS[i].name, RELAYS[i].pin, RELAYS[i].action);
   }
-  out->printf("],\"cal\":{\"rk\":%.4f,\"g0\":%.4g,\"copen\":%.4g,\"copenSet\":%d,\"carea\":%.4g,\"careaSet\":%d},\"usbBlock\":%d}\n",
-              calRk, calG0, calCopen, calCopenSet ? 1 : 0, calCarea, calCareaSet ? 1 : 0, BLOCK_MEASURE_ON_USB);
+  out->printf("],\"cal\":{\"rk\":%.4f,\"g0\":%.4g,\"copen\":%.4g,\"copenSet\":%d,\"carea\":%.4g,\"careaSet\":%d,\"gf\":%.4g},\"usbBlock\":%d}\n",
+              calRk, calG0, calCopen, calCopenSet ? 1 : 0, calCarea, calCareaSet ? 1 : 0, calGf, BLOCK_MEASURE_ON_USB);
 }
 
 void cmdStatus() {
@@ -2577,6 +2608,7 @@ void setup() {
   prefs.begin("tester", false);  // calibration survives power-off
   calRk = prefs.getFloat("rk", 0);
   calG0 = prefs.getFloat("g0", 0);
+  calGf = prefs.getFloat("gf", 1.1e-8f);
   calCopen = prefs.getFloat("copen", 0);
   calCopenSet = prefs.isKey("copen");
   calCarea = prefs.getFloat("carea", 0);
