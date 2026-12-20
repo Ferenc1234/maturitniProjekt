@@ -1242,7 +1242,7 @@ void disconnectDut(Ctx& c) {
 unsigned long msSince(const Ctx& c) { return millis() - c.t0; }
 
 // Raw readings of the transistor check, sent with the result so a wrong decision can be traced
-char rawInfo[200] = "";
+char rawInfo[320] = "";
 
 // ---------- LC oscillator: small capacitors (tester 0.9) ----------
 // TLV3201 + L2 22 uH || C20 1 nF (~1.07 MHz) -> FREQ_IN (IO48) -> PCNT. The part joins the tank
@@ -1490,7 +1490,7 @@ bool areaMeasure(int runs, float& c, float& se) {
 
 void printAreaCap(Ctx& c, float cx, float se) {
   out->printf("{\"t\":\"meas\",\"type\":\"capacitor\",\"farad\":%.4g,\"range\":\"10M\",\"dtms\":-1,\"rough\":0,\"below\":0,"
-              "\"method\":\"area\",\"se\":%.3g,\"node\":%.4g,\"ms\":%lu}\n", cx, se, calCarea, msSince(c));
+              "\"method\":\"area\",\"se\":%.3g,\"node\":%.4g,\"raw\":\"%s\",\"ms\":%lu}\n", cx, se, calCarea, rawInfo, msSince(c));
 }
 
 // Before calling a part "open": look for a small capacitor (charge area; LC if it ever runs).
@@ -1500,8 +1500,14 @@ void printOpen(Ctx& c, float x) {
     float cm, se;
     if (areaMeasure(8, cm, se)) {
       float cx = cm - calCarea;
+      size_t L = strlen(rawInfo);
+      snprintf(rawInfo + L, sizeof(rawInfo) - L, "%sarea %.2f pF - node %.2f pF = %.2f pF (±%.3f)",
+               L ? " | " : "", cm * 1e12f, calCarea * 1e12f, cx * 1e12f, se * 1e12f);
       if (cx > AREA_MIN_F && cx > 3 * se) { printAreaCap(c, cx, se); return; }
       lcState = 1;
+    } else {
+      size_t L = strlen(rawInfo);
+      snprintf(rawInfo + L, sizeof(rawInfo) - L, "%sarea method failed (no settled run)", L ? " | " : "");
     }
   } else if (calCopenSet) {
     LcResult lc = lcMeasure(500);
@@ -1894,7 +1900,11 @@ void measureAuto(Ctx& c) {
     if (e) { sendErr("measure", e); return; }
     Run q = fastRun(RG_10M, 500, F_FLAT, 0.45f, 0.80f);
     if (!q.ok) { sendErr("measure", "ADS1220 not responding"); return; }
-    if (charging(q)) { measureCap(c, q); return; }
+    // Only a curve still low after the 10 ms skip counts here (> ~1.5 nF). The node itself
+    // (relays, mux, socket, ADC input) charges with a few ms on 10M and starts wherever the
+    // charge sharing after rearm left it, so a "small capacitor" decision from this run is
+    // unreliable (0.9 showed ~496 pF on an empty socket). Small ones: area method in printOpen.
+    if (charging(q) && q.xFirst < 0.45f) { measureCap(c, q); return; }
     if (!(resistance(RG_10M, q.xInf) < 1e9f)) {
       // T1-T2 open: an NPN / N-MOSFET with its base / gate on T3?
       if (!measureTransistor(c)) printOpen(c, q.xInf);
