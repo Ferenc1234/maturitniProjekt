@@ -35,6 +35,7 @@
 //                      capacitance for small capacitors: charge-area method, LC if it runs)
 //   zero short         calibration with T1-T2 shorted (contact resistance)
 //   lc                 LC oscillator check: FREQ_IN level/edges, f0, f1 (C21), C0, L2
+//   trace <0|1>        debug: print every sampling run (range, first/last samples, crossings)
 //   relay <1-5> <0|1>  switch one relay (interlocks in setRelay)
 //   alloff             all relays off
 //   led <0|1>          status LED (it is also on while any relay is on)
@@ -988,6 +989,9 @@ float resistance(int r, float x) {
   return R < 0 ? 0 : R;
 }
 
+// ---------- debug trace (tester 0.9): "trace 1" prints every sampling run as a JSON line ----------
+bool traceOn = false;
+
 // ---------- fast sampling runs ----------
 enum { F_STOP_B = 1, F_FLAT = 2, F_SLOW = 4, F_RISE = 8 };
 
@@ -1075,6 +1079,11 @@ Run fastRun(int r, float maxMs, uint8_t flags, float xa, float xb) {
   float s = 0;
   for (int j = 0; j < m; j++) s += ring[(run.n - j) & 15];
   run.xInf = m ? s / m : 0;
+  if (traceOn)
+    out->printf("{\"t\":\"trace\",\"run\":\"%s\",\"fl\":%d,\"ok\":%d,\"n\":%d,\"x1\":%.5f,\"t1\":%.2f,\"xl\":%.5f,\"tl\":%.1f,"
+                "\"xinf\":%.5f,\"xa\":%.2f,\"tA\":%.2f,\"xb\":%.2f,\"tB\":%.2f,\"flat\":%d}\n",
+                RANGES[r].name, flags, run.ok, run.n, run.xFirst, run.tFirst, run.xLast, run.tLast, run.xInf,
+                xa, run.tA, xb, run.tB, run.flat);
   return run;
 }
 
@@ -1419,7 +1428,7 @@ void printLcCap(Ctx& c, const LcResult& lc, float cx) {
 // how stable the socket/relay capacitance is (~0.5 pF) and R30 (1 %).
 float calCarea = 0;
 bool calCareaSet = false;
-const float AREA_MIN_F = 0.5e-12f;
+const float AREA_MIN_F = 1.5e-12f;   // board showed ~0.4-0.5 pF drift between runs with an empty socket
 float areaBuf[1000];
 
 bool tankQuiet(int maxMs) {           // comparator bursts after the S7 dump: wait until FREQ_IN is still
@@ -1481,6 +1490,9 @@ bool areaRun(float& cOut) {
   double S = 0;
   for (int k = 0; k < n; k++) S += (xinf - areaBuf[k]) * T;
   cOut = (float)(S / (xinf - x0) / (RANGES[RG_10M].ohms * xinf));
+  if (traceOn)
+    out->printf("{\"t\":\"trace\",\"run\":\"area\",\"x0\":%.5f,\"y1\":%.5f,\"y2\":%.5f,\"y5\":%.5f,\"xinf\":%.5f,\"n\":%d,\"T\":%.2f,\"c\":%.3f}\n",
+                x0, areaBuf[0], areaBuf[1], areaBuf[4], xinf, n, T * 1e6, cOut * 1e12f);
   return true;
 }
 
@@ -1521,7 +1533,7 @@ void printOpen(Ctx& c, float x) {
       size_t L = strlen(rawInfo);
       snprintf(rawInfo + L, sizeof(rawInfo) - L, "%sarea %.2f pF - node %.2f pF = %.2f pF (±%.3f), %lu ms",
                L ? " | " : "", cm * 1e12f, calCarea * 1e12f, cx * 1e12f, se * 1e12f, (unsigned long)(millis() - ta));
-      if (cx > AREA_MIN_F && cx > 3 * se) { printAreaCap(c, cx, se); return; }
+      if (cx > AREA_MIN_F && cx > 4 * se) { printAreaCap(c, cx, se); return; }
       lcState = 1;
     } else {
       size_t L = strlen(rawInfo);
@@ -2370,8 +2382,8 @@ void cmdHello() {
     out->printf("%s{\"n\":%d,\"name\":\"%s\",\"pin\":%d,\"action\":\"%s\"}",
                 i ? "," : "", i + 1, RELAYS[i].name, RELAYS[i].pin, RELAYS[i].action);
   }
-  out->printf("],\"cal\":{\"rk\":%.4f,\"g0\":%.4g,\"copen\":%.4g,\"copenSet\":%d},\"usbBlock\":%d}\n",
-              calRk, calG0, calCopen, calCopenSet ? 1 : 0, BLOCK_MEASURE_ON_USB);
+  out->printf("],\"cal\":{\"rk\":%.4f,\"g0\":%.4g,\"copen\":%.4g,\"copenSet\":%d,\"carea\":%.4g,\"careaSet\":%d},\"usbBlock\":%d}\n",
+              calRk, calG0, calCopen, calCopenSet ? 1 : 0, calCarea, calCareaSet ? 1 : 0, BLOCK_MEASURE_ON_USB);
 }
 
 void cmdStatus() {
@@ -2468,6 +2480,9 @@ void handleLine(char* line) {
   } else if (!strcmp(cmd, "wifi")) {
     cmdWifi(line);
 #endif
+  } else if (!strcmp(cmd, "trace")) {
+    traceOn = n >= 2 && a == 1;
+    out->printf("{\"t\":\"trace\",\"on\":%d}\n", traceOn ? 1 : 0);
   } else if (!strcmp(cmd, "lc")) {
     cmdLc();
   } else if (!strcmp(cmd, "zero")) {
