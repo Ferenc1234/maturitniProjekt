@@ -29,6 +29,8 @@
 //                      threshold with gate + drain on K). Only on explicit request.
 //   measure r          regulator test (78Lxx): IN on 1 (24 V source), GND on 2, OUT on 3
 //                      read through T3's own sense divider. Only on explicit request.
+//   measure k          TL431 reference: K on 1 (24 V source), A on 2, REF on 3 (drive sweep)
+//   measure p          potentiometer / trimmer: ends on 1 and 2, wiper on 3
 //   zero open          calibration with empty terminals (leakage for > 1 MOhm, and the node
 //                      capacitance for small capacitors: charge-area method, LC if it runs)
 //   zero short         calibration with T1-T2 shorted (contact resistance)
@@ -1481,6 +1483,8 @@ bool areaMeasure(int runs, float& c, float& se) {
     float ci;
     if (areaRun(ci)) v[n++] = ci;
   }
+  muxOn(MUX_LC);                      // leave the part discharged (it sat at ~2.4 V after each run)
+  delay(3);
   muxOff();
   if (n < (runs + 1) / 2) return false;
   float m = 0, q = 0;
@@ -1625,8 +1629,35 @@ void measureCap(Ctx& c, Run run) {
 //   PNP:  I_B = (U_B - U_DRV) / R_B3,  I_E = (U_t - U_T1) / R_ref,  I_C = I_E - I_B
 // U_DRV is read on AIN3 with K_ISO3 open (firmware.md: "U_DRV via AIN3 around each hFE point").
 
-void printHint(Ctx& c, const char* msg) {
-  out->printf("{\"t\":\"meas\",\"type\":\"hint\",\"msg\":\"%s\",\"raw\":\"%s\",\"ms\":%lu}\n", msg, rawInfo, msSince(c));
+// move: "" | "right" (slide one hole right: 1->2, 2->3, 3->1) | "left" (1->3, 2->1, 3->2) | "turn"
+void printHint(Ctx& c, const char* msg, const char* move = "") {
+  out->printf("{\"t\":\"meas\",\"type\":\"hint\",\"msg\":\"%s\",\"move\":\"%s\",\"raw\":\"%s\",\"ms\":%lu}\n",
+              msg, move, rawInfo, msSince(c));
+}
+
+// Guided search for 3-leg parts the check cannot place (tester 0.9): the third leg reacts, but no
+// known pattern fits this position. Slide / turn through all six pin orders (top row 1 2 3 1 2 3 2).
+uint32_t guideMs = 0;
+int guideStep = 0;
+void guideReset() { guideStep = 0; guideMs = 0; }
+
+void printGuide(Ctx& c) {
+  if (!guideMs || millis() - guideMs > 120000) guideStep = 0;
+  guideMs = millis();
+  guideStep++;
+  char msg[200];
+  const char* move = "right";
+  if (guideStep == 3) {
+    move = "turn";
+    snprintf(msg, sizeof(msg), "pin 3 reacts but no known pattern fits (position %d of 6): turn the part around in the same holes and measure again", guideStep);
+  } else if (guideStep >= 6) {
+    move = "";
+    snprintf(msg, sizeof(msg), "no transistor, MOSFET or thyristor pattern in any of the six positions: probably an IC, a regulator or a damaged part");
+    guideReset();
+  } else {
+    snprintf(msg, sizeof(msg), "pin 3 reacts but no known pattern fits (position %d of 6): slide the part one hole to the right and measure again", guideStep);
+  }
+  printHint(c, msg, move);
 }
 
 // Average of n fast samples on AIN0 (ADS in fast mode)
@@ -1753,19 +1784,24 @@ bool measureTransistor(Ctx& c) {
   float iLo = (bLo - uLo) / R_B3;
   bool baseHi = iHi > 1e-6f;
   bool baseLo = iLo > 1e-6f;
-  // T1 -> T2 with T3 not connected (base on its ~270 kOhm sense path): leakage, below 0.1 uA ignored
-  float iLeak = (1 - xPre) * VREF / RANGES[RG_1K].ohms;
-  if (!(iLeak > 1e-7f)) iLeak = 0;
+  // Leakage (I_CEX) with the transistor held off: NPN with the base at 0 V (drive low), PNP with
+  // the base above the emitter (drive high). Not "T1 alone": a PNP conducts by itself there,
+  // because its base rests on T3's ~270 kOhm to ground. Below 0.1 uA ignored.
+  float iLeakN = (1 - xLo) * VREF / RANGES[RG_1K].ohms;
+  float iLeakP = (1 - xHi) * VREF / RANGES[RG_1K].ohms;
+  if (!(iLeakN > 1e-7f)) iLeakN = 0;
+  if (!(iLeakP > 1e-7f)) iLeakP = 0;
   if (xHi < xLo - 0.1f) {          // high drive turns it on: NPN or N-channel
     // switched off it must not conduct: if it does, a body diode / junction sits 1->2
     if (xLo < 0.9f) {
       if (lowGainBefore()) { printNoTransistor(c); return true; }
       lowGainMs = millis();
       printHint(c, baseHi ? "1 and 2 swapped (emitter on 1, collector on 2): turn the part around in the same holes"
-                          : "drain and source swapped (body diode conducts 1 to 2): turn the part around in the same holes");
+                          : "drain and source swapped (body diode conducts 1 to 2): turn the part around in the same holes", "turn");
       return true;
     }
-    if (baseHi) measureBjt(c, true, iLeak); else { lowGainMs = 0; measureMosfet(c, true); }
+    guideReset();
+    if (baseHi) measureBjt(c, true, iLeakN); else { lowGainMs = 0; measureMosfet(c, true); }
     return true;
   }
   if (xLo < xHi - 0.1f) {          // low drive turns it on: PNP or P-channel
@@ -1773,10 +1809,11 @@ bool measureTransistor(Ctx& c) {
       if (lowGainBefore()) { printNoTransistor(c); return true; }
       lowGainMs = millis();
       printHint(c, baseLo ? "1 and 2 swapped (collector on 1, emitter on 2): turn the part around in the same holes"
-                          : "source and drain swapped (body diode conducts 1 to 2): turn the part around in the same holes");
+                          : "source and drain swapped (body diode conducts 1 to 2): turn the part around in the same holes", "turn");
       return true;
     }
-    if (baseLo) measureBjt(c, false, iLeak); else { lowGainMs = 0; measureMosfet(c, false); }
+    guideReset();
+    if (baseLo) measureBjt(c, false, iLeakP); else { lowGainMs = 0; measureMosfet(c, false); }
     return true;
   }
   if (xPre > 0.9f && xHi < 0.5f && xLo < 0.5f) {
@@ -1793,16 +1830,29 @@ bool measureTransistor(Ctx& c) {
   bool diode13 = iLo > 30e-6f && v13 > 0.35f && v13 < 0.85f;
   if (static12 && clamp1 && diode32) {
     // 1->2 and 3->2: pin 2 is the common cathode -> PNP base
-    printHint(c, "PNP with its base on 2: the base belongs on 3. Slide the part one hole to the right (2 to 3, 1 to 2, 3 to 1)");
+    printHint(c, "PNP with its base on 2: the base belongs on 3. Slide the part one hole to the right (2 to 3, 1 to 2, 3 to 1)", "right");
     return true;
   }
   if (static12 && clamp1 && diode13) {
     // 1->2 and 1->3: pin 1 is the common anode -> NPN base
-    printHint(c, "NPN with its base on 1: the base belongs on 3. Slide the part one hole to the left (1 to 3, 2 to 1, 3 to 2)");
+    printHint(c, "NPN with its base on 1: the base belongs on 3. Slide the part one hole to the left (1 to 3, 2 to 1, 3 to 2)", "left");
+    return true;
+  }
+  // junction from 3 to 1: T3 driven to ~3.1 V pushes current into pin 1 (fed at 2.5 V through 1k)
+  float v31 = bHi - xHi * VREF;
+  bool diode31 = iHi > 30e-6f && v31 > 0.35f && v31 < 0.85f && !diode32;
+  if (!static12 && diode31 && !diode13) {
+    // pin 1 is a cathode reached from 3: PNP base on 1 (E/C on 2, 3)
+    printHint(c, "PNP with its base on 1 (junction from 3 to 1): the base belongs on 3. Slide the part one hole to the left (1 to 3, 2 to 1, 3 to 2)", "left");
     return true;
   }
   if (!static12 && diode32) {
     printHint(c, "only a diode from 3 to 2 (anode on 3). A transistor? Check that all three legs sit in holes 1, 2 and 3");
+    return true;
+  }
+  // pin 3 takes or gives current, but nothing above fits this position: guide through the others
+  if (diode13 || diode31 || iHi > 20e-6f || iLo > 20e-6f) {
+    printGuide(c);
     return true;
   }
   return false;
@@ -1819,10 +1869,24 @@ void measure24(Ctx& c) {
   delay(60);
   float voc = adsVolts(ADS_AIN2, 1) * DIV24;   // open-circuit voltage, still away from T1
   float v = NAN;
+  float vmin = NAN, vmax = NAN;
+  int flips = 0;
   if (voc > 15) {
     relayWrite(R_ISO1, true);
     delay(30);
     v = adsVolts(ADS_AIN2, 2) * DIV24;
+    // LED range: watch ~1.1 s for a flashing / colour-cycling LED (an IC inside switches the current)
+    if (v > 1.5f && v < 8.0f) {
+      float w[20];
+      int m = 0;
+      for (int k = 0; k < 20; k++) { float vk = adsVolts(ADS_AIN2, 1) * DIV24; if (!isnan(vk)) w[m++] = vk; }
+      if (m > 4) {
+        vmin = vmax = w[0];
+        for (int k = 1; k < m; k++) { vmin = fminf(vmin, w[k]); vmax = fmaxf(vmax, w[k]); }
+        float mid = (vmin + vmax) / 2;
+        for (int k = 1; k < m; k++) if ((w[k] > mid) != (w[k - 1] > mid)) flips++;
+      }
+    }
     relayWrite(R_ISO1, false);
     delay(10);
   }
@@ -1838,8 +1902,10 @@ void measure24(Ctx& c) {
   }
   if (isnan(v)) { sendErr("measure", "ADS1220 not responding"); return; }
   float i = I_SRC - v / 110e3;     // the divider takes U / 110 kOhm
-  out->printf("{\"t\":\"meas\",\"type\":\"v24\",\"v\":%.4f,\"i\":%.4g,\"voc\":%.2f,\"open\":%d,\"ms\":%lu}\n",
-              v, i, voc, v > voc - 1.0f ? 1 : 0, msSince(c));
+  bool flash = !isnan(vmin) && vmax - vmin > 0.2f && flips >= 2;
+  out->printf("{\"t\":\"meas\",\"type\":\"v24\",\"v\":%.4f,\"i\":%.4g,\"voc\":%.2f,\"open\":%d,\"flash\":%d,"
+              "\"vmin\":%.3f,\"vmax\":%.3f,\"flips\":%d,\"ms\":%lu}\n",
+              v, i, voc, v > voc - 1.0f ? 1 : 0, flash ? 1 : 0, isnan(vmin) ? 0.0f : vmin, isnan(vmax) ? 0.0f : vmax, flips, msSince(c));
 }
 
 // ---------- regulator test (78Lxx): IN on 1, GND on 2, OUT on 3 ----------
@@ -1888,6 +1954,120 @@ void measureReg(Ctx& c) {
   else st = "odd";
   out->printf("{\"t\":\"meas\",\"type\":\"reg\",\"vin\":%.3f,\"vout\":%.3f,\"voc\":%.2f,\"nom\":%.1f,"
               "\"st\":\"%s\",\"ms\":%lu}\n", vin, vout, voc, nom, st, msSince(c));
+}
+
+// ---------- potentiometer / trimmer: track on 1-2, wiper on 3 (tester 0.9) ----------
+// The wiper is a voltage source with a resistance (Thevenin). T3 is driven at two levels; the
+// node voltage where no current flows through R_B3 is the wiper's open-circuit voltage, the slope
+// its resistance. Position = U_wiper / U_T1 (pin 2 is ground). With the 1k feed the reading
+// includes T3's ~270 kOhm sense path only while K_ISO3 is open (track resistance), not here.
+bool measureWiper(Ctx& c, int r, float R1, bool verbose) {
+  muxOn(RANGES[r].addr);
+  delay(5);
+  // U_DRV at two duties, K_ISO3 open (AIN3 shows the drive itself)
+  driveSet(DUTY_MAX / 4);  delay(80); float u1 = adsVolts(ADS_AIN3, 1);
+  driveSet(DUTY_MAX * 3 / 4); delay(80); float u2 = adsVolts(ADS_AIN3, 1);
+  driveSet(0);
+  muxOff();                        // T1 unfed: T1/T3 run down through the track (rule 4)
+  delay(30);
+  const char* e = connectT3();
+  if (e) { if (verbose) sendErr("measure", e); return verbose; }
+  muxOn(RANGES[r].addr);
+  driveSet(DUTY_MAX / 4);  delay(80);
+  float b1 = adsVolts(ADS_AIN3, 1), t1 = adsVolts(ADS_AIN0, 1);
+  driveSet(DUTY_MAX * 3 / 4); delay(80);
+  float b2 = adsVolts(ADS_AIN3, 1), t2 = adsVolts(ADS_AIN0, 1);
+  driveSet(0);
+  delay(30);
+  relayWrite(R_ISO3, false);
+  delay(10);
+  if (isnan(u1) || isnan(u2) || isnan(b1) || isnan(b2) || isnan(t1) || isnan(t2)) {
+    if (verbose) sendErr("measure", "ADS1220 not responding");
+    return verbose;
+  }
+  float i1 = (u1 - b1) / R_B3, i2 = (u2 - b2) / R_B3;   // out of the drive into the wiper
+  snprintf(rawInfo, sizeof(rawInfo), "drive %.3f / %.3f V | T3 %.3f / %.3f V | T1 %.3f / %.3f V", u1, u2, b1, b2, t1, t2);
+  if (fabsf(i2 - i1) < 3e-6f) {    // T3 takes no current: nothing on pin 3
+    if (verbose) printHint(c, "a resistor between 1 and 2 but nothing on 3: put the wiper (middle leg) on 3");
+    return verbose;
+  }
+  float k = -i1 / (i2 - i1);       // interpolate to zero current
+  float uw = b1 + k * (b2 - b1);
+  float ut = t1 + k * (t2 - t1);
+  float rw = -(b2 - b1) / (i2 - i1);
+  if (!(ut > 0.05f) || rw < 0) {
+    if (verbose) printHint(c, "pin 3 does not behave like a wiper: ends on 1 and 2, wiper on 3");
+    return verbose;
+  }
+  float pos = constrain(uw / ut, 0.0f, 1.0f);
+  out->printf("{\"t\":\"meas\",\"type\":\"pot\",\"ohm\":%.6g,\"pos\":%.4f,\"rw\":%.4g,\"uw\":%.4f,\"ut\":%.4f,\"range\":\"%s\",\"raw\":\"%s\",\"ms\":%lu}\n",
+              R1, pos, rw, uw, ut, RANGES[r].name, rawInfo, msSince(c));
+  return true;
+}
+
+void measurePot(Ctx& c) {
+  Run p = fastRun(RG_1M, 2000, F_FLAT | F_SLOW, 0.12f, 0.30f);
+  if (!p.ok) { sendErr("measure", "ADS1220 not responding"); return; }
+  float R0 = resistance(RG_1M, p.xInf);
+  if (!(R0 < 1e8f)) { printHint(c, "no track between 1 and 2: the two end legs go on 1 and 2, the wiper on 3"); return; }
+  int r = bestRangeR(R0);
+  float x1, sd1;
+  if (!preciseOn(r, x1, sd1)) { sendErr("measure", "ADS1220 not responding"); return; }
+  measureWiper(c, r, resistance(r, x1), true);
+}
+
+// ---------- TL431 shunt reference: K on 1, A on 2, REF on 3 (tester 0.9) ----------
+// K gets the 24 V current source (5.7 mA, ~20 V when the TL431 is off), REF is driven from T3
+// (0 to ~3.1 V through 1 kOhm, read on AIN3). A binary search finds the REF voltage where the
+// cathode collapses: that is V_ref (2.495 V for a TL431). Not for the TLV431 (cathode max 6 V).
+void measureTL431(Ctx& c) {
+  const char* e = connectT3();     // REF on the drive at 0 V (rule 4 check inside)
+  if (e) { sendErr("measure", e); return; }
+  relayWrite(R_K2, true);          // MSR_1 -> current source (K_ISO1 is open)
+  delay(10);
+  digitalWrite(EN_BOOST, HIGH);
+  delay(60);
+  float voc = adsVolts(ADS_AIN2, 1) * DIV24;
+  float vkOff = NAN, vkOn = NAN, vref = NAN;
+  bool sw = false;
+  if (voc > 15) {
+    relayWrite(R_ISO1, true);
+    delay(30);
+    vkOff = adsVolts(ADS_AIN2, 1) * DIV24;          // REF at 0 V: off
+    int lo = 0, hi = DUTY_MAX;
+    driveSet(hi);
+    delay(60);
+    vkOn = adsVolts(ADS_AIN2, 1) * DIV24;           // REF at ~3.1 V: should be on
+    if (vkOff > voc - 2.0f && vkOn < vkOff / 2) {
+      sw = true;
+      for (int i = 0; i < 12; i++) {
+        int mid = (lo + hi) / 2;
+        driveSet(mid);
+        delay(60);                                    // 6 tau of the 10k/1uF drive filter
+        float vk = adsVolts(ADS_AIN2, 1) * DIV24;
+        if (isnan(vk)) break;
+        if (vk < vkOff / 2) hi = mid; else lo = mid;
+      }
+      driveSet(hi);
+      delay(60);
+      vref = adsVolts(ADS_AIN3, 2);                   // REF pin itself (it takes only ~2 uA)
+    }
+    relayWrite(R_ISO1, false);
+    delay(10);
+  }
+  driveSet(0);
+  digitalWrite(EN_BOOST, LOW);
+  delay(100);
+  relayWrite(R_K2, false);
+  delay(10);
+  if (isnan(voc)) { sendErr("measure", "ADS1220 not responding"); return; }
+  if (voc <= 15) {
+    snprintf(measMsg, sizeof(measMsg), "24 V supply not working (open-circuit %.1f V)", voc);
+    sendErr("measure", measMsg);
+    return;
+  }
+  out->printf("{\"t\":\"meas\",\"type\":\"tl431\",\"sw\":%d,\"vref\":%.4f,\"vkoff\":%.3f,\"vkon\":%.3f,\"voc\":%.2f,\"ms\":%lu}\n",
+              sw ? 1 : 0, isnan(vref) ? 0.0f : vref, isnan(vkOff) ? 0.0f : vkOff, isnan(vkOn) ? 0.0f : vkOn, voc, msSince(c));
 }
 
 // ---------- automatic: resistor / capacitor / diode / open ----------
@@ -1950,20 +2130,24 @@ void measureAuto(Ctx& c) {
     if (!measureTransistor(c)) diodeResult(c);
     return;
   }
+  // a third leg on T3 that sits at a voltage while T1 is fed: a potentiometer wiper?
+  if (!c.inductive && senseVolts(2, 40) > 0.3f && measureWiper(c, r, R1, false)) return;
   printRes(c, r, x1, sd1);
 }
 
-// measure [auto|d|t|z]
+// measure [auto|d|t|z|r|k|p]
 void cmdMeasure(const char* mode) {
   Ctx c = {millis(), false, false};
   rawInfo[0] = 0;
-  bool v24 = !strcmp(mode, "z") || !strcmp(mode, "r");   // both start with only T2 connected
+  bool v24 = !strcmp(mode, "z") || !strcmp(mode, "r") || !strcmp(mode, "k");   // start with only T2 connected
   const char* e = v24 ? connectT2() : connectDut();
   if (e) { sendErr("measure", e); return; }
   adsCommand(0x06);   // ADS1220 reset
   delay(1);
   adsFastStart();
   if (!strcmp(mode, "r")) measureReg(c);
+  else if (!strcmp(mode, "k")) measureTL431(c);
+  else if (!strcmp(mode, "p")) measurePot(c);
   else if (v24) measure24(c);
   else if (!strcmp(mode, "d")) diodeResult(c);
   else if (!strcmp(mode, "t")) {

@@ -93,6 +93,7 @@ td+td{text-align:right}
       <tr><td>PNP transistor</td><td>E &rarr; 1, B &rarr; 3, C &rarr; 2</td></tr>
       <tr><td>N-channel MOSFET</td><td>D &rarr; 1, G &rarr; 3, S &rarr; 2</td></tr>
       <tr><td>P-channel MOSFET</td><td>S &rarr; 1, G &rarr; 3, D &rarr; 2</td></tr>
+      <tr><td>Potentiometer</td><td>ends &rarr; 1 and 2, wiper &rarr; 3</td></tr>
     </table>
     <div class="mut" style="margin-top:8px">Top row reads 1 2 3 1 2 3 2: slide or turn the part until its pins sit on the right numbers.</div>
   </details>
@@ -121,6 +122,30 @@ td+td{text-align:right}
   <div class="mut" style="margin-top:6px">A 78L in TO-92 reads OUT-GND-IN with the flat side towards you, so it sits mirrored: OUT on 3, GND on 2, IN on 1.</div>
   <div class="warn" style="margin:10px 0;font-size:14px">Only parts whose input takes 25 V or more. Not for low-voltage LDOs (MCP1700, HT73xx …), sensors or 79Lxx.</div>
   <button class="sec" id="reg">Start regulator test</button>
+</details>
+
+<details>
+  <summary>Potentiometer / trimmer</summary>
+  <div class="mut">Track resistance and wiper position. The automatic Measure finds a wiper too when it sits away from the pin-2 end.</div>
+  <table class="pins">
+    <tr><td>End leg</td><td>1</td></tr>
+    <tr><td>Other end leg</td><td>2</td></tr>
+    <tr><td>Wiper (middle leg)</td><td>3</td></tr>
+  </table>
+  <button class="sec" id="pot" style="margin-top:8px">Measure potentiometer</button>
+</details>
+
+<details>
+  <summary>TL431 reference</summary>
+  <div class="mut">Finds the reference voltage (2.495 V): the cathode gets the 5.7 mA source, REF is swept from pin 3.</div>
+  <table class="pins">
+    <tr><td>Cathode (K)</td><td>1</td></tr>
+    <tr><td>Anode (A)</td><td>2</td></tr>
+    <tr><td>Reference (REF)</td><td>3</td></tr>
+  </table>
+  <div class="mut" style="margin-top:6px">TO-92 TL431 reads REF-A-K with the flat side towards you, so it sits mirrored: K on 1, A on 2, REF on 3.</div>
+  <div class="warn" style="margin:10px 0;font-size:14px">The cathode sees ~20 V while the part is off: TL431 only, not the TLV431 (6 V max).</div>
+  <button class="sec" id="tl431">Start TL431 test</button>
 </details>
 
 <section>
@@ -358,6 +383,8 @@ function showMeas(m) {
     line(box, 'mval', 'hFE ' + (m.hfe < 10 ? m.hfe.toFixed(2) : Math.round(m.hfe)));
     line(box, 'mut', (m.pol === 'npn' ? 'Vbe ' : 'Veb ') + m.vbe.toFixed(3) + ' V \u00b7 Ic ' + eng(m.ic, 'A', 3) +
                      ' \u00b7 Ib ' + eng(m.ib, 'A', 3) + ' \u00b7 ' + (m.pol === 'npn' ? 'Vce ' : 'Vec ') + m.vce.toFixed(2) + ' V');
+    if (m.vbe < 0.45 && m.hfe >= 1) line(box, 'mut', 'Vbe ' + m.vbe.toFixed(2) + ' V: germanium transistor.');
+    else if (m.vbe <= 0.95 && m.hfe >= 1) line(box, 'mut', 'Vbe ' + m.vbe.toFixed(2) + ' V: silicon transistor.');
     if (m.leak > 1e-6) line(box, 'mut', 'Leakage ' + eng(m.leak, 'A', 2) + ' (I_CEO, typical for germanium) subtracted from Ic.');
     if (m.vbe > 1.0 && m.hfe > 500) line(box, 'mut', 'Vbe above 1 V with a high gain: probably a Darlington.');
     else if (m.vbe > 1.0) line(box, 'mut', 'Vbe above 1 V with a low gain: not a normal transistor junction (wrong legs, damaged, or not a transistor).');
@@ -378,6 +405,10 @@ function showMeas(m) {
       line(box, 'mut', 'at ' + eng(m.i, 'A', 3) + ' \u00b7 open-circuit ' + m.voc.toFixed(1) + ' V');
       if (m.v < 1.0) line(box, 'mut', 'Below 1 V: a diode forward, or a Zener the wrong way round.');
       else if (m.v >= 2.5 && m.v <= 3.6) line(box, 'mut', 'Blue, white or true-green LED (anode on K), or a Zener of that voltage (cathode on K). A lit LED tells which.');
+      if (m.flash) line(box, 'mut warn', 'The voltage jumps between ' + m.vmin.toFixed(2) + ' and ' + m.vmax.toFixed(2) + ' V: a flashing or colour-changing LED (it has a small IC inside).');
+      const refs = [[1.235, 'a 1.2 V reference (LM385-1.2, LM4041-1.2)'], [2.495, 'a 2.5 V reference (LM4040-2.5, LM385-2.5, TL431 with REF tied to K)'], [4.096, 'a 4.096 V reference (LM4040-4.1)'], [5.0, 'a 5.0 V reference (LM4040-5.0)']];
+      for (const [vr, txt] of refs) if (Math.abs(m.v - vr) < vr * 0.012) line(box, 'mut', 'Matches ' + txt + ' (cathode on K).');
+      if (m.v > 2.5 && m.v < 3.5) line(box, 'mut', 'If this is an LM335 temperature sensor: ' + (m.v * 100 - 273.15).toFixed(1) + ' °C.');
       else if (m.v > 3.6) line(box, 'mut', 'Zener / TVS breakdown voltage (cathode on K).');
     }
   } else if (m.type === 'hint') {
@@ -385,6 +416,8 @@ function showMeas(m) {
     const t = m.msg.charAt(0).toUpperCase() + m.msg.slice(1);
     line(box, 'mval hint', t + '.');
     line(box, 'mut', 'Pin 1 is fed, pin 2 is ground and pin 3 drives the base/gate, so the part must sit the right way. Measure again after moving it.');
+    const mv = moveSvg(m.move);
+    if (mv) box.append(mv);
   } else if (m.type === 'open') {
     line(box, 'mlabel', 'Nothing measurable');
     line(box, 'mval', 'Open');
@@ -398,6 +431,33 @@ function showMeas(m) {
     b.className = 'sec'; b.style.marginTop = '8px'; b.textContent = 'Open the regulator test';
     b.onclick = () => { $('regbox').open = true; $('regbox').scrollIntoView({behavior: 'smooth'}); };
     box.append(b);
+  } else if (m.type === 'pot') {
+    line(box, 'mlabel', 'Potentiometer / trimmer');
+    line(box, 'mval', eng(m.ohm, 'Ω') + ' · wiper ' + (m.pos * 100).toFixed(1) + ' %');
+    line(box, 'mut', 'track 1–2 · wiper on 3 at ' + (m.pos * 100).toFixed(1) + ' % from pin 2 towards pin 1 · wiper source ' + eng(m.rw, 'Ω', 3) + ' · range ' + m.range);
+    const bar = document.createElement('div');
+    bar.style.cssText = 'height:10px;border-radius:5px;background:var(--line,#ddd);margin:8px 0;position:relative;max-width:260px';
+    const knob = document.createElement('div');
+    knob.style.cssText = 'position:absolute;top:-3px;width:6px;height:16px;border-radius:3px;background:currentColor;left:calc(' + (m.pos * 100).toFixed(1) + '% - 3px)';
+    bar.append(knob);
+    box.append(bar);
+    line(box, 'mut', 'Turn it while measuring again to check for scratchy spots.');
+  } else if (m.type === 'tl431') {
+    if (!m.sw) {
+      line(box, 'mlabel', 'TL431 test');
+      line(box, 'mval', 'No switching');
+      line(box, 'mut', 'The cathode did not collapse with REF up to ~3.1 V (cathode ' + m.vkoff.toFixed(1) + ' V off, ' + m.vkon.toFixed(1) + ' V with REF high). Wrong pins (K on 1, A on 2, REF on 3), damaged, or not a TL431.');
+    } else {
+      const ok = m.vref > 2.44 && m.vref < 2.55;
+      const low = m.vref > 1.2 && m.vref < 1.28;
+      line(box, 'mlabel', ok ? 'TL431 – works' : low ? 'Low-voltage shunt reference (1.24 V type)' : 'Shunt reference?');
+      line(box, 'mval', 'Vref ' + m.vref.toFixed(3) + ' V');
+      line(box, 'mut', 'cathode ' + m.vkoff.toFixed(1) + ' V off → ' + m.vkon.toFixed(2) + ' V on · source ' + m.voc.toFixed(1) + ' V');
+      if (ok) line(box, 'mut', 'Within ±2 % of 2.495 V.');
+      else if (low) line(box, 'mut warn', 'A TLV431-type part: its cathode is only rated 6 V, do not repeat this test with it.');
+      else if (m.vref < 1.0) line(box, 'mut warn', 'Switches at ' + m.vref.toFixed(2) + ' V like a transistor base, not a reference: probably a transistor in the socket.');
+      else line(box, 'mut warn', 'Not 2.495 V: a different reference, or a damaged part.');
+    }
   } else if (m.type === 'reg') {
     const txt = {
       ok: ['Regulator ' + (m.nom % 1 ? m.nom.toFixed(1) : m.nom) + ' V', 'Output within ±5 % of a standard value: works.'],
@@ -443,6 +503,8 @@ function partSvg(m) {
   else if (m.type === 'bjt') { kind = 'to92'; pins = m.pol === 'npn' ? {1: 'C', 2: 'E', 3: 'B'} : {1: 'E', 2: 'C', 3: 'B'}; title = (m.pol === 'npn' ? 'NPN' : 'PNP') + ' in holes 1 2 3'; }
   else if (m.type === 'mosfet') { kind = 'to220'; pins = m.ch === 'n' ? {1: 'D', 2: 'S', 3: 'G'} : {1: 'S', 2: 'D', 3: 'G'}; title = (m.ch === 'n' ? 'N' : 'P') + '-MOSFET in holes 1 2 3'; }
   else if (m.type === 'reg') { kind = 'to92'; pins = {1: 'IN', 2: 'GND', 3: 'OUT'}; title = 'Regulator in holes 1 2 3'; }
+  else if (m.type === 'tl431' && m.sw) { kind = 'to92'; pins = {1: 'K', 2: 'A', 3: 'REF'}; title = 'TL431 in holes 1 2 3'; }
+  else if (m.type === 'pot') { kind = 'pot'; pins = {1: 'end', 2: 'end', 3: 'wiper'}; title = 'Potentiometer in holes 1 2 3'; }
   if (!kind) return null;
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -482,7 +544,11 @@ function partSvg(m) {
   }
   // three legs: package front view, legs to holes 1 3 2 drawn in the order 1, 2, 3
   const xs = {1: 90, 2: 130, 3: 170};
-  if (kind === 'to92') {
+  if (kind === 'pot') {
+    el('rect', {x: 96, y: 30, width: 68, height: 40, rx: 6, fill: '#2f5fa8'});
+    el('circle', {cx: 130, cy: 50, r: 12, fill: '#e8e8e8'});
+    el('line', {x1: 130, y1: 50, x2: 130, y2: 40, stroke: '#333', 'stroke-width': 3});
+  } else if (kind === 'to92') {
     el('path', {d: 'M100 72 L100 52 A30 30 0 0 1 160 52 L160 72 Z', fill: body});
   } else {
     el('rect', {x: 100, y: 22, width: 60, height: 14, fill: '#b8b8b8'});
@@ -493,6 +559,45 @@ function partSvg(m) {
     el('line', {x1: xs[h], y1: 70, x2: xs[h], y2: 110, stroke: lead, 'stroke-width': 3});
     el('text', {x: xs[h], y: 126, 'font-size': 13, 'font-weight': 700, fill: ink, 'text-anchor': 'middle'}, pins[h]);
     T(xs[h], 142, 'hole ' + h);
+  }
+  return svg;
+}
+
+// ---------- how to move a 3-leg part in the top row (1 2 3 1 2 3 2) ----------
+function moveSvg(move) {
+  if (!move) return null;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 300 110');
+  svg.setAttribute('width', '300');
+  svg.setAttribute('height', '110');
+  svg.setAttribute('class', 'bands');
+  const el = (name, attrs, text) => {
+    const x = document.createElementNS(ns, name);
+    for (const k in attrs) x.setAttribute(k, attrs[k]);
+    if (text !== undefined) x.textContent = text;
+    svg.append(x);
+    return x;
+  };
+  const row = [1, 2, 3, 1, 2, 3, 2], x0 = 30, dx = 40;
+  row.forEach((n, i) => {
+    el('circle', {cx: x0 + i * dx, cy: 80, r: 7, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5});
+    el('text', {x: x0 + i * dx, y: 104, 'font-size': 12, fill: 'currentColor', 'text-anchor': 'middle'}, String(n));
+  });
+  const legs = ['a', 'b', 'c'];
+  const part = (start, cls, op) => {
+    el('rect', {x: x0 + start * dx - 14, y: 34, width: 2 * dx + 28, height: 26, rx: 8, fill: cls, 'fill-opacity': op});
+    legs.forEach((l, i) => el('text', {x: x0 + (start + i) * dx, y: 52, 'font-size': 12, 'font-weight': 700, fill: '#fff', 'text-anchor': 'middle', 'fill-opacity': op < 1 ? .8 : 1}, l));
+  };
+  if (move === 'turn') {
+    part(0, '#3a3a3a', 1);
+    el('text', {x: 150, y: 20, 'font-size': 13, fill: 'currentColor', 'text-anchor': 'middle'}, 'turn around: a b c → c b a in holes 1 2 3');
+  } else {
+    const from = move === 'right' ? 0 : 1, to = move === 'right' ? 1 : 0;
+    part(from, '#9a9a9a', .45);
+    part(to, '#3a3a3a', 1);
+    el('text', {x: 150, y: 20, 'font-size': 13, fill: 'currentColor', 'text-anchor': 'middle'},
+       move === 'right' ? 'slide one hole right: a b c from 1 2 3 to 2 3 1' : 'slide one hole left: a b c from 2 3 1 to 1 2 3');
   }
   return svg;
 }
@@ -739,6 +844,8 @@ $('meas').onclick = () => startMeasure('measure', 'Measuring…');
 $('diode').onclick = () => startMeasure('measure d', 'Diode test…');
 $('v24').onclick = () => startMeasure('measure z', '24 V test\u2026');
 $('reg').onclick = () => startMeasure('measure r', 'Regulator test\u2026');
+$('pot').onclick = () => startMeasure('measure p', 'Potentiometer\u2026');
+$('tl431').onclick = () => startMeasure('measure k', 'TL431 test\u2026');
 $('dmmsave').onclick = () => {
   const v = parseFloat($('dmm').value.replace(',', '.'));
   if (!(v > 2.5 && v < 4.5)) { $('calprog').textContent = 'Type the voltage in volts, e.g. 3.912'; return; }
