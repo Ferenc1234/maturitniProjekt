@@ -1057,10 +1057,12 @@ Run fastRun(int r, float maxMs, uint8_t flags, float xa, float xb) {
 }
 
 bool rising(const Run& r)  { return r.n > 1 && r.xLast - r.xFirst > 5e-4f; }
-// A real charging curve, not just drift: the run caught the curve low enough (x < 0.9),
-// or x still rose clearly (> 0.01). On 10M an empty socket can creep by ~1 mV
-// (ADC input, board leakage) and used to be reported as "capacitor < 2xx pF".
-bool charging(const Run& r) { return rising(r) && (r.xFirst < 0.9f || r.xLast - r.xFirst > 0.01f); }
+// A capacitor only if the run caught the charging curve below x 0.9. An empty socket still
+// shows a small tail high up the curve (board/relay stray capacitance and slow settling on
+// 10M, sometimes > 0.01 = 25 mV), which used to give "capacitor < 2xx pF" (0.8) and
+// "< ~500 pF" (first 0.9). Below ~0.5 nF this method can only give an upper bound anyway,
+// so such parts are reported as open ("or a capacitor below ~0.5 nF").
+bool charging(const Run& r) { return rising(r) && r.xFirst < 0.9f; }
 bool falling(const Run& r) { return r.n > 1 && r.xFirst - r.xLast > 5e-4f; }
 
 bool preciseOn(int r, float& x, float& sd) {
