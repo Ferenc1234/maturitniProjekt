@@ -151,6 +151,7 @@ Odhad z parametrů součástek. Předpokládá jednorázovou kalibraci (přesný
 - [ ] Web rozhraní (Wi-Fi zapnuté až po měření).
 - [ ] Další typy součástek podle [kapitoly 5](#5-další-součástky--plán-jen-firmware), nejdřív priorita 1.
 - [ ] Řízená detekce součástek (kap. 5.8): nejdřív sada LCR-T7 (R, C, L, dioda, BJT, MOSFET), pak postupně typy z kap. 5.
+- [ ] Web aplikace ukazuje vzhled součástky, vývody a polohu v patici (kap. 5.10).
 
 ---
 
@@ -301,3 +302,20 @@ Samotné U_F nestačí: Schottky i germanium mají při 1 mA 0,15–0,45 V. Liš
 - Na displeji / ve web UI vždy ukázat i n, I_S, R_S a svod, aby si uživatel mohl udělat vlastní úsudek.
 
 **Tranzistory**: stejný postup na přechodu B–E přes T3 (proud báze nastavený U_DRV přes 1 kΩ, 2 µA–2 mA). U germaniových tranzistorů rozhodne už nízké U_BE spolu s velkým I_CEO (kap. 5.5).
+
+### 5.10 Web aplikace: jak součástka vypadá
+Cíl: ve web aplikaci (Web Serial přes USB i stránka z vlastní Wi-Fi testeru) je u výsledku **obrázek součástky**, ne jen text, aby uživatel hned viděl, co drží v ruce a který vývod je který.
+
+**Co se zobrazí**
+- **Typické pouzdro** pro rozpoznaný typ s popsanými vývody: TO-92, TO-220, SOT-23, axiální rezistor/dioda, radiální elektrolyt, keramický kondenzátor, LED 5 mm / 3 mm, cívka, potenciometr… Pouzdro se změřit nedá. Ukáže se nejběžnější a uživatel může přepnout na jiné (např. TO-92 ↔ SOT-23 ↔ TO-220), vývody se překreslí.
+- **Popisy vývodů podle měření**: E B C, G D S, A K, IN GND OUT, K A REF… Přiřazení k číslům děr patice 1 / 2 / 3 / K / A podle toho, kde detekce součástku našla.
+- **Patice ZIF shora** (rozložení `1 2 3 1 2 3 2` / `K K A 1 2 3 3`) se součástkou ve správné poloze. Když je potřeba přesun, šipka nebo krátká animace „posuň o jednu díru doprava“ / „otoč“ (kap. 5.8).
+- **Schematická značka** s hodnotami (hFE, U_BE, Vf, U_GS(th), …) přímo u vývodů.
+- **Vzhled podle hodnoty**: barevné pruhy rezistoru (E12, 4 i 5 pruhů), kód kondenzátoru (např. „104“ = 100 nF), barva LED podle Vf, polarita elektrolytu (pruh u minusu).
+- **Nejistá rozlišení** (kap. 5.8, „pozná skupinu“) ukázat jako dvě nebo tři varianty vedle sebe, např. rezistor / termistor / fotorezistor s pokynem „zahřej / zakryj pro ověření“.
+
+**Provedení**
+- Obrázky jsou **SVG generované v JavaScriptu** ze šablon pouzder, žádné bitmapy. Šablony + skript ≈ desítky kB v LittleFS (místa je dost, kap. 6 ve firmware.md).
+- Firmware posílá jen data, např. JSON `{"typ":"npn","vyvody":{"1":"C","2":"E","3":"B"},"presun":"posun_vpravo","hodnoty":{...}}`. Kreslí prohlížeč, ESP32 nemá s grafikou žádnou práci (512 kB RAM).
+- **Vše offline**: tester ve vlastní Wi-Fi nemá internet, takže žádné CDN, fonty ani knihovny zvenku. Vše je v souborech na testeru (a ve stránce pro Web Serial).
+- Stejné šablony může později použít i displej, ve zjednodušené podobě (bez animací, 1 fps stačí).
