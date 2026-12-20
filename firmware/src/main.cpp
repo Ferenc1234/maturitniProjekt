@@ -1448,20 +1448,22 @@ bool areaRun(float& cOut) {
   uint32_t tPrev = tStart;
   int n = 0;
   bool settled = false;
-  while (n < 1000) {
+  while (n < 600) {                   // at most 0.3 s per run
     if (!adsSample(x, ts)) return false;
     if (ts - tPrev > 800) return false;   // a conversion was missed: the sum would be wrong
     tPrev = ts;
     areaBuf[n++] = x;
-    if (n >= 48 && n % 16 == 0) {
+    // settled: two 32-sample means agree within 1e-4 (ADC noise allows that; the tail left
+    // over is then < 1e-4 * tau, i.e. < 0.1 pF even with a 10 ms node)
+    if (n >= 64 && n % 16 == 0) {
       float a = 0, b = 0;
-      for (int j = 0; j < 16; j++) { b += areaBuf[n - 1 - j]; a += areaBuf[n - 17 - j]; }
-      if (fabsf(b - a) / 16 < 3e-5f) { settled = true; break; }
+      for (int j = 0; j < 32; j++) { b += areaBuf[n - 1 - j]; a += areaBuf[n - 33 - j]; }
+      if (fabsf(b - a) / 32 < 1e-4f) { settled = true; break; }
     }
   }
   if (!settled) return false;
   float xinf = 0;
-  for (int j = 0; j < 16; j++) xinf += areaBuf[n - 1 - j] / 16;
+  for (int j = 0; j < 32; j++) xinf += areaBuf[n - 1 - j] / 32;
   if (!(xinf - x0 > 0.5f)) return false;
   double T = (tPrev - tStart) / 1e6 / n;
   double S = 0;
@@ -1474,7 +1476,8 @@ bool areaRun(float& cOut) {
 bool areaMeasure(int runs, float& c, float& se) {
   float v[24];
   int n = 0;
-  for (int i = 0; i < runs * 2 && n < runs && n < 24; i++) {
+  uint32_t t0 = millis();
+  for (int i = 0; i < runs + 3 && n < runs && n < 24 && millis() - t0 < 2500; i++) {
     float ci;
     if (areaRun(ci)) v[n++] = ci;
   }
@@ -1498,11 +1501,12 @@ void printOpen(Ctx& c, float x) {
   int lcState = 0;   // 0 not tried / failed, 1 nothing above the limit, 2 no socket zero yet
   if (calCareaSet) {
     float cm, se;
-    if (areaMeasure(8, cm, se)) {
+    uint32_t ta = millis();
+    if (areaMeasure(6, cm, se)) {
       float cx = cm - calCarea;
       size_t L = strlen(rawInfo);
-      snprintf(rawInfo + L, sizeof(rawInfo) - L, "%sarea %.2f pF - node %.2f pF = %.2f pF (±%.3f)",
-               L ? " | " : "", cm * 1e12f, calCarea * 1e12f, cx * 1e12f, se * 1e12f);
+      snprintf(rawInfo + L, sizeof(rawInfo) - L, "%sarea %.2f pF - node %.2f pF = %.2f pF (±%.3f), %lu ms",
+               L ? " | " : "", cm * 1e12f, calCarea * 1e12f, cx * 1e12f, se * 1e12f, (unsigned long)(millis() - ta));
       if (cx > AREA_MIN_F && cx > 3 * se) { printAreaCap(c, cx, se); return; }
       lcState = 1;
     } else {
@@ -1989,7 +1993,7 @@ void cmdZero(const char* what) {
   bool aok = false;
   if (open && ok && x >= 0.95f) {
     lc = lcMeasure(1500);                              // socket capacitance (LC, if it runs)
-    aok = areaMeasure(16, carea, asd);                 // node capacitance for the charge-area method
+    aok = areaMeasure(12, carea, asd);                 // node capacitance for the charge-area method
   }
   disconnectDut(c);
   if (!ok) { sendErr("zero", "ADS1220 not responding"); return; }
