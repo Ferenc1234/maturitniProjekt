@@ -47,6 +47,7 @@ Popis zapojení: [docs/hardware.md](docs/hardware.md).
 | `docs/porovnani.md` | srovnání s testery LCR-T7, GM328A, FNIRSI LCR-P1 a Peak DCA75 |
 | `docs/historie-navrhu.md` | historie změn schématu a DPS (kola 1–11) |
 | `easyeda/` | **aktuální návrh**: zdrojové soubory EasyEDA (7 listů schématu + DPS), náhledy SVG, kusovník CSV |
+| `firmware/` | firmware pro ESP32-S3 (PlatformIO): měření, ovládací stránka pro telefon přes Wi-Fi, kalibrace baterie |
 | `kicad/`, `scripts/`, `PROJECT_STATE.md`, `GEMINI.md` | **starší verze** návrhu v KiCadu a pomocné skripty (archiv) |
 
 Aktuální schéma a DPS jsou v **EasyEDA Standard** (projekt `maturitni_projekt`, 7 listů schématu + DPS). Export je ve složce [easyeda/](easyeda/), listy schématu jdou prohlížet přímo jako SVG (např. [analogové jádro](easyeda/sch3_analog.svg)).
@@ -62,7 +63,7 @@ Aktuální schéma a DPS jsou v **EasyEDA Standard** (projekt `maturitni_projekt
 - [x] Vedení spojů na DPS + DRC
 - [ ] Krabička (3D tisk)
 - [ ] Výroba a oživení
-- [ ] Firmware (měření, E12 klasifikace, displej, web)
+- [ ] Firmware (měření, E12 klasifikace, displej, web) – rozpracovaný, viz [firmware/](firmware/)
 - [ ] Ověření přesnosti měřením
 
 ## ⚠️ Bezpečnost
